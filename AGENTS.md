@@ -42,5 +42,8 @@ uv run --frozen --group dev ruff check .
 uv run --frozen --group cpu python -I -m train.m3_structure --demo --out /tmp/m3
 ```
 
+Full-scale evaluation (shared corpus, detection matrix, M3, ClamAV, sandbox, optional stego): 
+[docs/EVALUATION.md §8](docs/EVALUATION.md#8-tests-to-run-on-a-kvm-machine--at-full-scale).
+
 Branches `agent/<date>-<topic>` (or the branch you were given), pull requests against `main`.
 Never push to `main` directly, never force-push.

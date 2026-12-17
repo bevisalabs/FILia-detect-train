@@ -1,0 +1,2263 @@
+# Generated manifest. Data is NOT in git; only url + sha256 + licence.
+[manifest]
+name = "corpus-pypi-archives"
+family = "pypi"
+kind = "archive"
+ship_ok = false
+description = "Real archives (sdists and wheels) of permissively licensed PyPI packages; clean negatives for FILia's archive checks. Pinned by PyPI's SHA-256."
+
+[[item]]
+id = "requests-2.34.2.tar.gz"
+url = "https://files.pythonhosted.org/packages/ac/c3/e2a2b89f2d3e2179abd6d00ebd70bff6273f37fb3e0cc209f48b39d00cbf/requests-2.34.2.tar.gz"
+sha256 = "f288924cae4e29463698d6d60bc6a4da69c89185ad1e0bcc4104f584e960b9ed"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "requests 2.34.2 (PyPI)"
+
+[[item]]
+id = "requests-2.34.2-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl"
+sha256 = "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "requests 2.34.2 (PyPI)"
+
+[[item]]
+id = "urllib3-2.8.1.tar.gz"
+url = "https://files.pythonhosted.org/packages/d4/a4/bbf89623456fed491a6620fb1983795ae40d3bdd29baa3816895f4047240/urllib3-2.8.1.tar.gz"
+sha256 = "e7d3300530d62cdca7358781619e2d9ec169098e948ec0a2c5bef45b652f6b95"
+licence = "MIT"
+label = "clean"
+attribution = "urllib3 2.8.1 (PyPI)"
+
+[[item]]
+id = "urllib3-2.8.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/2a/6c/4df62db7d535c9b55abf7dfc92f86f15234eb82f7f45ce9ffc2be9f70743/urllib3-2.8.1-py3-none-any.whl"
+sha256 = "12e17a1ecf5a4b92c85b50e43c624b039033bf0ffadb98f77cd8e53fa57b0435"
+licence = "MIT"
+label = "clean"
+attribution = "urllib3 2.8.1 (PyPI)"
+
+[[item]]
+id = "idna-3.22.tar.gz"
+url = "https://files.pythonhosted.org/packages/f4/93/83426e4c44739bb1a111a50d9bbb4a6153da9626b0a662a5abf646d95a02/idna-3.22.tar.gz"
+sha256 = "136575f565152762663bf6bd8c7f11b78fc2e31c9b7bc2305c5a7bc61b7788ed"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "idna 3.22 (PyPI)"
+
+[[item]]
+id = "idna-3.22-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/30/a7/caf58945e4b58d65a2e1600a58874c054186ed409c4ea39de423a0862dcb/idna-3.22-py3-none-any.whl"
+sha256 = "31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "idna 3.22 (PyPI)"
+
+[[item]]
+id = "charset_normalizer-3.5.3.tar.gz"
+url = "https://files.pythonhosted.org/packages/c2/c3/cae6d3bdefd96a941ffc247c714ac4babc488a69012e11c058f6c17c6c47/charset_normalizer-3.5.3.tar.gz"
+sha256 = "a250888753faa289e2997962fbb17c4960cbdb58575533ca6fceee68c224bdff"
+licence = "MIT"
+label = "clean"
+attribution = "charset-normalizer 3.5.3 (PyPI)"
+
+[[item]]
+id = "charset_normalizer-3.5.3-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/d2/0d/07ab8eb9b7015274353eac2add4067bde1ab1b51912bbae505392905eedd/charset_normalizer-3.5.3-py3-none-any.whl"
+sha256 = "96e268b0cbda016ac519513294fcd17032264085b600abaac58b93049477e132"
+licence = "MIT"
+label = "clean"
+attribution = "charset-normalizer 3.5.3 (PyPI)"
+
+[[item]]
+id = "six-1.17.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/94/e7/b2c673351809dca68a0e064b6af791aa332cf192da575fd474ed7d6f16a2/six-1.17.0.tar.gz"
+sha256 = "ff70335d468e7eb6ec65b95b99d3a2836546063f63acc5171de367e834932a81"
+licence = "MIT"
+label = "clean"
+attribution = "six 1.17.0 (PyPI)"
+
+[[item]]
+id = "six-1.17.0-py2.py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/b7/ce/149a00dd41f10bc29e5921b496af8b574d8413afcd5e30dfa0ed46c2cc5e/six-1.17.0-py2.py3-none-any.whl"
+sha256 = "4721f391ed90541fddacab5acf947aa0d3dc7d27b2e1e8eda2be8970586c3274"
+licence = "MIT"
+label = "clean"
+attribution = "six 1.17.0 (PyPI)"
+
+[[item]]
+id = "python_dateutil-4.0.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/18/39/b3927f3616f6223832f9b760e4208e8a7c7e1dea2b4d9ad7d32a5d214c3a/python_dateutil-4.0.0.tar.gz"
+sha256 = "d7295ff14fdc0f92f662100bfb6c551d160ca090f2939f1ec5b9794265c03f06"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "python-dateutil 4.0.0 (PyPI)"
+
+[[item]]
+id = "python_dateutil-4.0.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/2f/a9/52b89563d154433d79b51ed1eb4842bf7334cb2696891a7fe135618853d7/python_dateutil-4.0.0-py3-none-any.whl"
+sha256 = "a5e246f79eb80475e691bf93862cead98decd8a498cf53ba0516fcdc0f50dc1c"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "python-dateutil 4.0.0 (PyPI)"
+
+[[item]]
+id = "pytz-2026.6.tar.gz"
+url = "https://files.pythonhosted.org/packages/f5/b0/168030b0bfcc334cf09fa3313afdb888d892c8a0027324683d1de0ec277e/pytz-2026.6.tar.gz"
+sha256 = "3b0fc2727707663d6e517936f444fd8a8b240f1fc32f4bf7ee03274245945284"
+licence = "MIT"
+label = "clean"
+attribution = "pytz 2026.6 (PyPI)"
+
+[[item]]
+id = "pytz-2026.6-py2.py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/b6/25/564f3fc5b70c1398d706c51f2b1470d0ea0b1b2f96fee67877b6f5bdf3b6/pytz-2026.6-py2.py3-none-any.whl"
+sha256 = "7fed3fee8fd6bd4a2b7b75a8d56021d0624127bf69bd5691f115db929ac570b3"
+licence = "MIT"
+label = "clean"
+attribution = "pytz 2026.6 (PyPI)"
+
+[[item]]
+id = "attrs-26.1.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/9a/8e/82a0fe20a541c03148528be8cac2408564a6c9a0cc7e9171802bc1d26985/attrs-26.1.0.tar.gz"
+sha256 = "d03ceb89cb322a8fd706d4fb91940737b6642aa36998fe130a9bc96c985eff32"
+licence = "MIT"
+label = "clean"
+attribution = "attrs 26.1.0 (PyPI)"
+
+[[item]]
+id = "attrs-26.1.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/64/b4/17d4b0b2a2dc85a6df63d1157e028ed19f90d4cd97c36717afef2bc2f395/attrs-26.1.0-py3-none-any.whl"
+sha256 = "c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309"
+licence = "MIT"
+label = "clean"
+attribution = "attrs 26.1.0 (PyPI)"
+
+[[item]]
+id = "packaging-26.4.tar.gz"
+url = "https://files.pythonhosted.org/packages/c3/75/ffb1dc0ed12352139fb4ca0e3fde4325a23e3d0f3f40efe89717bc4f557b/packaging-26.4.tar.gz"
+sha256 = "c4b671c41ddb9bf26e543c37723610d28fb6bf7affc4da17cf048d419d2c062a"
+licence = "Apache-2.0 OR BSD-2-Clause"
+label = "clean"
+attribution = "packaging 26.4 (PyPI)"
+
+[[item]]
+id = "packaging-26.4-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/ba/7b/5504f91c9c2733f693d7759e50ede5d27119d4da7e5836c46d3b5ff81d56/packaging-26.4-py3-none-any.whl"
+sha256 = "81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2"
+licence = "Apache-2.0 OR BSD-2-Clause"
+label = "clean"
+attribution = "packaging 26.4 (PyPI)"
+
+[[item]]
+id = "setuptools-84.2.1.tar.gz"
+url = "https://files.pythonhosted.org/packages/70/b3/c19426f783614d625699a4b247faf628ea9ab1db228674491767b417f9e1/setuptools-84.2.1.tar.gz"
+sha256 = "3ff8b3b5492a0aa66960f4419365a86b84e013070d4313e4d4a6894f5d64d6bc"
+licence = "MIT"
+label = "clean"
+attribution = "setuptools 84.2.1 (PyPI)"
+
+[[item]]
+id = "setuptools-84.2.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/ef/55/6dc6d6bb953bdfc52519a0059592c52b6e3b8ad51cf8256dffceb55b0610/setuptools-84.2.1-py3-none-any.whl"
+sha256 = "ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2"
+licence = "MIT"
+label = "clean"
+attribution = "setuptools 84.2.1 (PyPI)"
+
+[[item]]
+id = "wheel-0.48.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/d0/20/50ed6bdf27dec98b568a8ae25dc599f35baa3d9709f9e83fd1edb56b9a90/wheel-0.48.0.tar.gz"
+sha256 = "94800765601e9171bf5d58d066e640662842bcedcbab982b2c90787a2c987322"
+licence = "MIT"
+label = "clean"
+attribution = "wheel 0.48.0 (PyPI)"
+
+[[item]]
+id = "wheel-0.48.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/2e/29/69cfbb602cd91690c55d38ba9fe53e6a7e76a6fa647bf38f19c138d25449/wheel-0.48.0-py3-none-any.whl"
+sha256 = "3217dcc807155e45db462d7ef2431f5ddda0d7273b700d05a67b271ceb1287ab"
+licence = "MIT"
+label = "clean"
+attribution = "wheel 0.48.0 (PyPI)"
+
+[[item]]
+id = "pip-26.3.1.tar.gz"
+url = "https://files.pythonhosted.org/packages/a0/8b/08f444d34df3d628402a0ab6ba23de930808fe69f56f4a6cd25aecbf7609/pip-26.3.1.tar.gz"
+sha256 = "ee241985dd691cdaad474d27452e5014a546fb24b174c8b6419f8b77792c6a79"
+licence = "MIT"
+label = "clean"
+attribution = "pip 26.3.1 (PyPI)"
+
+[[item]]
+id = "pip-26.3.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/81/58/267b69da183283de67d6f1567dca30b7725f556a5a96451a096e426097e4/pip-26.3.1-py3-none-any.whl"
+sha256 = "5a08f47025d7d2502ca1434017098ba9ad26ab253cbfde8065aa4accc0d22afb"
+licence = "MIT"
+label = "clean"
+attribution = "pip 26.3.1 (PyPI)"
+
+[[item]]
+id = "click-8.5.1.tar.gz"
+url = "https://files.pythonhosted.org/packages/45/37/edbf1b0707709013c0cf2e8317e03d97ed29bf4cac709fe328904ae92a38/click-8.5.1.tar.gz"
+sha256 = "9bbfada76703fd1d784b83eea012e3e8c6a001a876543ef104fa56aaaeb072b4"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "click 8.5.1 (PyPI)"
+
+[[item]]
+id = "click-8.5.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/31/7d/164b7ffc8624fe9efb4221bf9af485d5c1e41b9ae118045d2b6dc5457d8b/click-8.5.1-py3-none-any.whl"
+sha256 = "8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "click 8.5.1 (PyPI)"
+
+[[item]]
+id = "jinja2-3.1.6.tar.gz"
+url = "https://files.pythonhosted.org/packages/df/bf/f7da0350254c0ed7c72f3e33cef02e048281fec7ecec5f032d4aac52226b/jinja2-3.1.6.tar.gz"
+sha256 = "0137fb05990d35f1275a587e9aee6d56da821fc83491a0fb838183be43f66d6d"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "jinja2 3.1.6 (PyPI)"
+
+[[item]]
+id = "jinja2-3.1.6-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/62/a1/3d680cbfd5f4b8f15abc1d571870c5fc3e594bb582bc3b64ea099db13e56/jinja2-3.1.6-py3-none-any.whl"
+sha256 = "85ece4451f492d0c13c5dd7c13a64681a86afae63a5f347908daf103ce6d2f67"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "jinja2 3.1.6 (PyPI)"
+
+[[item]]
+id = "markupsafe-3.0.4.tar.gz"
+url = "https://files.pythonhosted.org/packages/38/9b/e422a865e1d5d57d0e509b4e0bf1c1a70a7f6382c29a5aa428df994c8bc8/markupsafe-3.0.4.tar.gz"
+sha256 = "2e9ad7dd851bf45fab9f75cbff4cb493fee9979e8d8c7c9c3ee119022518edd6"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "markupsafe 3.0.4 (PyPI)"
+
+[[item]]
+id = "markupsafe-3.0.4-cp310-cp310-macosx_10_9_x86_64.whl"
+url = "https://files.pythonhosted.org/packages/41/aa/9a65962e364bf19745f6bec7bde398fb1f5ca53ad2e734258e6198cc32ba/markupsafe-3.0.4-cp310-cp310-macosx_10_9_x86_64.whl"
+sha256 = "dd8ea6ebee7aedbf7c749fa80521d9ccf1ba473e0d1e14805caafbaad281c889"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "markupsafe 3.0.4 (PyPI)"
+
+[[item]]
+id = "itsdangerous-2.2.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/9c/cb/8ac0172223afbccb63986cc25049b154ecfb5e85932587206f42317be31d/itsdangerous-2.2.0.tar.gz"
+sha256 = "e0050c0b7da1eea53ffaf149c0cfbb5c6e2e2b69c4bef22c81fa6eb73e5f6173"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "itsdangerous 2.2.0 (PyPI)"
+
+[[item]]
+id = "itsdangerous-2.2.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/04/96/92447566d16df59b2a776c0fb82dbc4d9e07cd95062562af01e408583fc4/itsdangerous-2.2.0-py3-none-any.whl"
+sha256 = "c6242fc49e35958c8b15141343aa660db5fc54d4f13a1db01a3f5891b98700ef"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "itsdangerous 2.2.0 (PyPI)"
+
+[[item]]
+id = "flask-3.1.3.tar.gz"
+url = "https://files.pythonhosted.org/packages/26/00/35d85dcce6c57fdc871f3867d465d780f302a175ea360f62533f12b27e2b/flask-3.1.3.tar.gz"
+sha256 = "0ef0e52b8a9cd932855379197dd8f94047b359ca0a78695144304cb45f87c9eb"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "flask 3.1.3 (PyPI)"
+
+[[item]]
+id = "flask-3.1.3-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/7f/9c/34f6962f9b9e9c71f6e5ed806e0d0ff03c9d1b0b2340088a0cf4bce09b18/flask-3.1.3-py3-none-any.whl"
+sha256 = "f4bcbefc124291925f1a26446da31a5178f9483862233b23c0c96a20701f670c"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "flask 3.1.3 (PyPI)"
+
+[[item]]
+id = "werkzeug-3.1.9.tar.gz"
+url = "https://files.pythonhosted.org/packages/a4/34/4dd12fc8bb7d61c91467ec3efe415ffa7d5456f799954b40c5bbaeae470e/werkzeug-3.1.9.tar.gz"
+sha256 = "55ca7c70a75689be937aa27f8ff4b018f06ff4838fc73045560bf0f5a1291060"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "werkzeug 3.1.9 (PyPI)"
+
+[[item]]
+id = "werkzeug-3.1.9-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/a1/38/df03f564f43cec2684823f3cccae1a652ee7face1cbaa76fb223096e64d7/werkzeug-3.1.9-py3-none-any.whl"
+sha256 = "6392e50c78460ba618e5b21f08a71f59c99ce99cdc6cf6e3dd7e6ccca8754fab"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "werkzeug 3.1.9 (PyPI)"
+
+[[item]]
+id = "pyyaml-6.0.5.tar.gz"
+url = "https://files.pythonhosted.org/packages/e8/84/61687654a726c5a28b92f74c70745ee9bf769167e0222135399fe183abbe/pyyaml-6.0.5.tar.gz"
+sha256 = "0a4ff1cc504d5eb9d6b29df2b701379809d9a98a6d30c09a0ae135feb9b3b5f4"
+licence = "MIT"
+label = "clean"
+attribution = "pyyaml 6.0.5 (PyPI)"
+
+[[item]]
+id = "pyyaml-6.0.5-cp310-cp310-macosx_10_15_x86_64.whl"
+url = "https://files.pythonhosted.org/packages/5d/43/ced167f977a404e650ac78cd380d902907196d785e81987e56325dd67ea6/pyyaml-6.0.5-cp310-cp310-macosx_10_15_x86_64.whl"
+sha256 = "7ee8c95b9882fd00cc32ef3bb61a1cce63d373f70ccc486b669ae2b97a87516e"
+licence = "MIT"
+label = "clean"
+attribution = "pyyaml 6.0.5 (PyPI)"
+
+[[item]]
+id = "toml-0.10.2.tar.gz"
+url = "https://files.pythonhosted.org/packages/be/ba/1f744cdc819428fc6b5084ec34d9b30660f6f9daaf70eead706e3203ec3c/toml-0.10.2.tar.gz"
+sha256 = "b3bda1d108d5dd99f4a20d24d9c348e91c4db7ab1b749200bded2f839ccbe68f"
+licence = "MIT"
+label = "clean"
+attribution = "toml 0.10.2 (PyPI)"
+
+[[item]]
+id = "toml-0.10.2-py2.py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/44/6f/7120676b6d73228c96e17f1f794d8ab046fc910d781c8d151120c3f1569e/toml-0.10.2-py2.py3-none-any.whl"
+sha256 = "806143ae5bfb6a3c6e736a764057db0e6a0e05e338b5630894a5f779cabb4f9b"
+licence = "MIT"
+label = "clean"
+attribution = "toml 0.10.2 (PyPI)"
+
+[[item]]
+id = "tomli-2.5.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/b0/78/9ad63712633ed3ab5cc1a648d863d7e7da371e9425e209555a0fe711b695/tomli-2.5.0.tar.gz"
+sha256 = "264507556cd8b8c8e7c6ee037cdf443a463f03f4c958e57195e3d369711b8ff6"
+licence = "MIT"
+label = "clean"
+attribution = "tomli 2.5.0 (PyPI)"
+
+[[item]]
+id = "tomli-2.5.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/60/3f/3e3f8fd0919249b0200c80fbc4f9a1e70be19f9883da71dfb7f8b9ab8aca/tomli-2.5.0-py3-none-any.whl"
+sha256 = "32a7b79ac57a2e83670ce329ccf675798bc5a2094783a63676866b70503f2e2b"
+licence = "MIT"
+label = "clean"
+attribution = "tomli 2.5.0 (PyPI)"
+
+[[item]]
+id = "tomlkit-0.15.3.tar.gz"
+url = "https://files.pythonhosted.org/packages/c9/85/4a7c68111c057a6498f5bc721ef93b388b420bb31d7020759f18a5f0c2ec/tomlkit-0.15.3.tar.gz"
+sha256 = "b3c3020ec1a4bd469d12e31fb4da938e7f6ba758cdbec3fd9047db63120eaf81"
+licence = "MIT"
+label = "clean"
+attribution = "tomlkit 0.15.3 (PyPI)"
+
+[[item]]
+id = "tomlkit-0.15.3-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/c3/49/6b0a22e69c844c0b18cb66c206bdd791693d0cf845badc5f84e6448f2192/tomlkit-0.15.3-py3-none-any.whl"
+sha256 = "a83ce6de3b648e68dd9b50aabadad749ba823eb58b1d026f3c0a283c4767a9c1"
+licence = "MIT"
+label = "clean"
+attribution = "tomlkit 0.15.3 (PyPI)"
+
+[[item]]
+id = "colorama-0.4.6.tar.gz"
+url = "https://files.pythonhosted.org/packages/d8/53/6f443c9a4a8358a93a6792e2acffb9d9d5cb0a5cfd8802644b7b1c9a02e4/colorama-0.4.6.tar.gz"
+sha256 = "08695f5cb7ed6e0531a20572697297273c47b8cae5a63ffc6d6ed5c201be6e44"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "colorama 0.4.6 (PyPI)"
+
+[[item]]
+id = "colorama-0.4.6-py2.py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/d1/d6/3965ed04c63042e047cb6a3e6ed1a63a35087b6a609aa3a15ed8ac56c221/colorama-0.4.6-py2.py3-none-any.whl"
+sha256 = "4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "colorama 0.4.6 (PyPI)"
+
+[[item]]
+id = "rich-15.0.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/c0/8f/0722ca900cc807c13a6a0c696dacf35430f72e0ec571c4275d2371fca3e9/rich-15.0.0.tar.gz"
+sha256 = "edd07a4824c6b40189fb7ac9bc4c52536e9780fbbfbddf6f1e2502c31b068c36"
+licence = "MIT"
+label = "clean"
+attribution = "rich 15.0.0 (PyPI)"
+
+[[item]]
+id = "rich-15.0.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/82/3b/64d4899d73f91ba49a8c18a8ff3f0ea8f1c1d75481760df8c68ef5235bf5/rich-15.0.0-py3-none-any.whl"
+sha256 = "33bd4ef74232fb73fe9279a257718407f169c09b78a87ad3d296f548e27de0bb"
+licence = "MIT"
+label = "clean"
+attribution = "rich 15.0.0 (PyPI)"
+
+[[item]]
+id = "pygments-2.21.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/49/2e/ced460408999b33da6b31b0021b0f37d329e202d4169aeb164493778f25b/pygments-2.21.0.tar.gz"
+sha256 = "610ca751c9bc2492b38eb9a38a7fbc93edbbb2d7182edaf34e66ae493dee5c8c"
+licence = "BSD-2-Clause"
+label = "clean"
+attribution = "pygments 2.21.0 (PyPI)"
+
+[[item]]
+id = "pygments-2.21.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/71/46/17f022dd3e953bf20a04a028a21ec746d942f8d2af30fa0f124fa0e6a684/pygments-2.21.0-py3-none-any.whl"
+sha256 = "2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9"
+licence = "BSD-2-Clause"
+label = "clean"
+attribution = "pygments 2.21.0 (PyPI)"
+
+[[item]]
+id = "typing_extensions-4.16.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/f6/cc/6253133b5bb138fc3306cebfbda2c520f545d36b5be2c7255cc528bb45d6/typing_extensions-4.16.0.tar.gz"
+sha256 = "dc983d19a509c94dba722ee6abd33940f7c05a89e243c47e907eb4db6f1a43e5"
+licence = "PSF-2.0"
+label = "clean"
+attribution = "typing-extensions 4.16.0 (PyPI)"
+
+[[item]]
+id = "typing_extensions-4.16.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/49/d3/b8441a820a491ddfc024b0b0cf0393375b75ea13866d9c66727e54c2fc80/typing_extensions-4.16.0-py3-none-any.whl"
+sha256 = "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8"
+licence = "PSF-2.0"
+label = "clean"
+attribution = "typing-extensions 4.16.0 (PyPI)"
+
+[[item]]
+id = "pydantic-2.14.4.tar.gz"
+url = "https://files.pythonhosted.org/packages/8e/25/3ec212432a6031b65f043eaca9c820ddf87c0d0aa330023e64f79fcb5db6/pydantic-2.14.4.tar.gz"
+sha256 = "7c19f1d46f8accf55a4617a6116e1ade64840870f397b846a2c53fb9019414ba"
+licence = "MIT"
+label = "clean"
+attribution = "pydantic 2.14.4 (PyPI)"
+
+[[item]]
+id = "pydantic-2.14.4-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/8a/8c/824a686c4ba815ddb0722f9e66272088bccd4e1ae1d2f7015375e4a4fc7f/pydantic-2.14.4-py3-none-any.whl"
+sha256 = "653a2ad9f6d8858529c77c72717d0ea991d6c6837fe683246b2f4b2bbfc3fadc"
+licence = "MIT"
+label = "clean"
+attribution = "pydantic 2.14.4 (PyPI)"
+
+[[item]]
+id = "annotated_types-0.8.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/5f/56/a8120250d128bed162cd73c76d45f6ef9991f3e068f62a8ee060afa3104a/annotated_types-0.8.0.tar.gz"
+sha256 = "13b2beaad985e05e2d6407ee4c4f35590b11f8d693a258a561055cac8f64cab7"
+licence = "MIT"
+label = "clean"
+attribution = "annotated-types 0.8.0 (PyPI)"
+
+[[item]]
+id = "annotated_types-0.8.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/99/91/8acff4f5e50511b911bbccb72b8628a49c68ce14148cd9f6431094859a90/annotated_types-0.8.0-py3-none-any.whl"
+sha256 = "f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0"
+licence = "MIT"
+label = "clean"
+attribution = "annotated-types 0.8.0 (PyPI)"
+
+[[item]]
+id = "sniffio-1.3.1.tar.gz"
+url = "https://files.pythonhosted.org/packages/a2/87/a6771e1546d97e7e041b6ae58d80074f81b7d5121207425c964ddf5cfdbd/sniffio-1.3.1.tar.gz"
+sha256 = "f4324edc670a0f49750a81b895f35c3adb843cca46f0530f79fc1babb23789dc"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "sniffio 1.3.1 (PyPI)"
+
+[[item]]
+id = "sniffio-1.3.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/e9/44/75a9c9421471a6c4805dbf2356f7c181a29c1879239abab1ea2cc8f38b40/sniffio-1.3.1-py3-none-any.whl"
+sha256 = "2f6da418d1f1e0fddd844478f41680e794e6051915791a034ff65e5f100525a2"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "sniffio 1.3.1 (PyPI)"
+
+[[item]]
+id = "anyio-4.16.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/a1/98/7e457a3b014976887a050561955c0b76e1e7e2d6e27b78ecef2ef80518f2/anyio-4.16.0.tar.gz"
+sha256 = "59bb03251907983d1603d27c3087ddb1e93299ea2163adcdba37899a4fb12ffb"
+licence = "MIT"
+label = "clean"
+attribution = "anyio 4.16.0 (PyPI)"
+
+[[item]]
+id = "anyio-4.16.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/a9/16/7757fb84c819accc7d7e9af5291b261e4abb8627ee040f99e7d35ef2457a/anyio-4.16.0-py3-none-any.whl"
+sha256 = "c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026"
+licence = "MIT"
+label = "clean"
+attribution = "anyio 4.16.0 (PyPI)"
+
+[[item]]
+id = "h11-0.16.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/01/ee/02a2c011bdab74c6fb3c75474d40b3052059d95df7e73351460c8588d963/h11-0.16.0.tar.gz"
+sha256 = "4e35b956cf45792e4caa5885e69fba00bdbc6ffafbfa020300e549b208ee5ff1"
+licence = "MIT"
+label = "clean"
+attribution = "h11 0.16.0 (PyPI)"
+
+[[item]]
+id = "h11-0.16.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl"
+sha256 = "63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86"
+licence = "MIT"
+label = "clean"
+attribution = "h11 0.16.0 (PyPI)"
+
+[[item]]
+id = "httpx-0.29.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/9a/d5/b4d2c4d397b7c0222635cd069098f232fb5cba31f6749e77b339e263b52c/httpx-0.29.0.tar.gz"
+sha256 = "700928ee6c1f4213795e67c47eba8f8553639069fea89199f71d654e38edc593"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "httpx 0.29.0 (PyPI)"
+
+[[item]]
+id = "httpx-0.29.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/82/c6/dddba524648da23345e446e6413530474e19e44122dba752d34ae7c4ae57/httpx-0.29.0-py3-none-any.whl"
+sha256 = "6734dcf742ced6e8018e45d3f9f7728975b6b3e1085a24f3e2c056069d858bd1"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "httpx 0.29.0 (PyPI)"
+
+[[item]]
+id = "httpcore-1.0.9.tar.gz"
+url = "https://files.pythonhosted.org/packages/06/94/82699a10bca87a5556c9c59b5963f2d039dbd239f25bc2a63907a05a14cb/httpcore-1.0.9.tar.gz"
+sha256 = "6e34463af53fd2ab5d807f399a9b45ea31c3dfa2276f15a2c3f00afff6e176e8"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "httpcore 1.0.9 (PyPI)"
+
+[[item]]
+id = "httpcore-1.0.9-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/7e/f5/f66802a942d491edb555dd61e3a9961140fd64c90bce1eafd741609d334d/httpcore-1.0.9-py3-none-any.whl"
+sha256 = "2d400746a40668fc9dec9810239072b40b4484b640a8c38fd654a024c7a1bf55"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "httpcore 1.0.9 (PyPI)"
+
+[[item]]
+id = "pluggy-1.7.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/bf/db/7fc19e6f2dc92a966727031389fc2e08b558f0f25eb7403c1119ad4713cd/pluggy-1.7.0.tar.gz"
+sha256 = "d1eaa46ebb595891b860ab086b4d09c8588af65ebd4361b8e8f4bb8920b90ba8"
+licence = "MIT"
+label = "clean"
+attribution = "pluggy 1.7.0 (PyPI)"
+
+[[item]]
+id = "pluggy-1.7.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/40/9e/2b38731e0fc536806f16490e1a12d7f0dc2a1235aa8cc07bcc75416a7daa/pluggy-1.7.0-py3-none-any.whl"
+sha256 = "7dd7b0d8832ba3cb632c306926ded123429211b83641b35dc5c41ad2d34f9bec"
+licence = "MIT"
+label = "clean"
+attribution = "pluggy 1.7.0 (PyPI)"
+
+[[item]]
+id = "iniconfig-2.3.1.tar.gz"
+url = "https://files.pythonhosted.org/packages/01/e1/2069291243c926a2ff1cd706c7f3eeb9b62144bf60f77c9fb9ff2fb26bd3/iniconfig-2.3.1.tar.gz"
+sha256 = "67f4b9c50da0dedf52af349e7749a80a9057a5031199791b906c3bb3ae878960"
+licence = "MIT"
+label = "clean"
+attribution = "iniconfig 2.3.1 (PyPI)"
+
+[[item]]
+id = "iniconfig-2.3.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/56/43/4ca9e49d27a1fcf6bece6f6aec0ea46bb9112489b93d4b688fb415457bdb/iniconfig-2.3.1-py3-none-any.whl"
+sha256 = "9121e2c1fdb355232495be3194c8dfe87ccc2d5dee45947b78e68f499790d7a7"
+licence = "MIT"
+label = "clean"
+attribution = "iniconfig 2.3.1 (PyPI)"
+
+[[item]]
+id = "pytest-9.2.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/79/42/bb4641652e58dedeac2ec51abc1f8cae4fee4ec63899a0999016229a0f2a/pytest-9.2.0.tar.gz"
+sha256 = "97c4f3b1f3c7414aa36465e09b8220f1d03627993bd51b1282e193753c80557b"
+licence = "MIT"
+label = "clean"
+attribution = "pytest 9.2.0 (PyPI)"
+
+[[item]]
+id = "pytest-9.2.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/51/39/1f5d8c8877a0fa327db959c19341d4be61660de1ab6b7391f9eb805bcd67/pytest-9.2.0-py3-none-any.whl"
+sha256 = "07acdcf88ec174f907dc01af70bf52d49b014bbab03faeeade31c96b18c2e588"
+licence = "MIT"
+label = "clean"
+attribution = "pytest 9.2.0 (PyPI)"
+
+[[item]]
+id = "coverage-7.18.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/50/6e/25ddd31de302ac7d4a19d10e1750ac13bbf0ca2a040298b9bb26ca0b2fba/coverage-7.18.0.tar.gz"
+sha256 = "dd7258fab7dbc3bedcc94d6e9d4431408e390f080687b3463dbee3147715867f"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "coverage 7.18.0 (PyPI)"
+
+[[item]]
+id = "coverage-7.18.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/17/f6/f3064179ce394e3013e95d0c04b9c479893b0ae59cba2a3da35e82618065/coverage-7.18.0-py3-none-any.whl"
+sha256 = "b4f867fe47373534b6caed43cbe3882a0f14766aa272e448a1cfc78595538185"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "coverage 7.18.0 (PyPI)"
+
+[[item]]
+id = "filelock-4.6.1.tar.gz"
+url = "https://files.pythonhosted.org/packages/33/44/5d37914469482422d81588e1fa7b887f4ce7766bff6cae20fa3c954f306e/filelock-4.6.1.tar.gz"
+sha256 = "b72b07931ad7e6033dd8c056d539727a97ada691de0b78cdc4c6cdc917fcc5c0"
+licence = "MIT"
+label = "clean"
+attribution = "filelock 4.6.1 (PyPI)"
+
+[[item]]
+id = "filelock-4.6.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/27/2d/cbdad25dc8ade52160e1fae87031eec54e819efe1e8d2ea59e7c48428c22/filelock-4.6.1-py3-none-any.whl"
+sha256 = "0f1ee9110f1af1516e3261b747b6b0e37329f441130399837c305e1d1344a091"
+licence = "MIT"
+label = "clean"
+attribution = "filelock 4.6.1 (PyPI)"
+
+[[item]]
+id = "platformdirs-4.15.1.tar.gz"
+url = "https://files.pythonhosted.org/packages/a2/2d/ee27732f2e2f29a14cbeaebfb5ffd4cd35e1d4336116dfc868c66b8868e6/platformdirs-4.15.1.tar.gz"
+sha256 = "37a065fca59e22cfaa8774a1782e1583323c7675f6c2561f69a015d6669f6251"
+licence = "MIT"
+label = "clean"
+attribution = "platformdirs 4.15.1 (PyPI)"
+
+[[item]]
+id = "platformdirs-4.15.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/7f/ce/807b8c140698bef8dcd0d878ac05772db37971ba7c31f735aaba62632987/platformdirs-4.15.1-py3-none-any.whl"
+sha256 = "0240841bd188c9faa801d410c660650f3996f9e88c630ac94a3e7d9649f0b630"
+licence = "MIT"
+label = "clean"
+attribution = "platformdirs 4.15.1 (PyPI)"
+
+[[item]]
+id = "virtualenv-21.18.1.tar.gz"
+url = "https://files.pythonhosted.org/packages/e5/d8/4b6a9b18aba5411b42b6064cba5e8fd1c9be8ee8e16b46bb7d18ad2df621/virtualenv-21.18.1.tar.gz"
+sha256 = "a7bd065c3ac0c1d22f541065acfe4eb9ca047adac454d2585e8db0a77d4ce116"
+licence = "MIT"
+label = "clean"
+attribution = "virtualenv 21.18.1 (PyPI)"
+
+[[item]]
+id = "virtualenv-21.18.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/bb/6b/8cbe09069637bb76cf5ef86bef7c273fdd95a7f10b9584b365e34494eb47/virtualenv-21.18.1-py3-none-any.whl"
+sha256 = "db604e21fd6dcdac97f0da4eb01b884f06d3845734cfbda90dbe2d59ad410cf7"
+licence = "MIT"
+label = "clean"
+attribution = "virtualenv 21.18.1 (PyPI)"
+
+[[item]]
+id = "distlib-0.4.5.tar.gz"
+url = "https://files.pythonhosted.org/packages/45/30/f92307340139a1313826cf048b116353d3d188b2df690f4c67cfbcfd23e2/distlib-0.4.5.tar.gz"
+sha256 = "0e40821787eb8831fad1a5a240bc1492f4b206dac47b2f6307576109a6539020"
+licence = "PSF-2.0"
+label = "clean"
+attribution = "distlib 0.4.5 (PyPI)"
+
+[[item]]
+id = "distlib-0.4.5-py2.py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/1d/d5/c1a09b870fda9602ec8fd697dbf9db64c326221326739df18e40dc3c8e25/distlib-0.4.5-py2.py3-none-any.whl"
+sha256 = "5ecb9de421959c555a9c322614685c4584c5875030047663ae54042ffca80a61"
+licence = "PSF-2.0"
+label = "clean"
+attribution = "distlib 0.4.5 (PyPI)"
+
+[[item]]
+id = "zipp-4.1.2.tar.gz"
+url = "https://files.pythonhosted.org/packages/18/05/ba1458dee0ac485b2a01071c1b88f5199fe878a485df482e10e1ef2205cc/zipp-4.1.2.tar.gz"
+sha256 = "cf474b90b07ea932637e17c6b9479de2b2882900b0d311bdaf4f5c000a15a97f"
+licence = "MIT"
+label = "clean"
+attribution = "zipp 4.1.2 (PyPI)"
+
+[[item]]
+id = "zipp-4.1.2-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/b8/44/7bd2007260da11cccca29ba2d4c345f1287aa663db38ee7cefeabf6386a5/zipp-4.1.2-py3-none-any.whl"
+sha256 = "b30cb6cd253122169c47de245ca24a86bac2a5d3802ba15bf7ba6414eb9e144d"
+licence = "MIT"
+label = "clean"
+attribution = "zipp 4.1.2 (PyPI)"
+
+[[item]]
+id = "importlib_metadata-10.2.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/a6/91/0ef39e4ef4407de276289a3759977ac3a8cc546f59c55d725750eae3f41b/importlib_metadata-10.2.0.tar.gz"
+sha256 = "9413a2029fd9ca5669d27f1386071bbfe3c7ebca0545692ec975088241fe1d79"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "importlib-metadata 10.2.0 (PyPI)"
+
+[[item]]
+id = "importlib_metadata-10.2.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/7f/61/0c0fae37eb561d8fddb788cbae0f227051628d70d67498a8a116c1f547d7/importlib_metadata-10.2.0-py3-none-any.whl"
+sha256 = "c7a4bf1c7479601f6b8e437cfc14f4f77028ba62a8f34ae95cd93d9774dfba51"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "importlib-metadata 10.2.0 (PyPI)"
+
+[[item]]
+id = "more_itertools-11.2.1.tar.gz"
+url = "https://files.pythonhosted.org/packages/52/b8/c63995bebbb9ac9c059350e0fb8c82c2420c85aeca7d34e40aecf3df9281/more_itertools-11.2.1.tar.gz"
+sha256 = "cbf08fd0af284dc69718b9b76a8e6203df624d70209ea511e4219d350c856f63"
+licence = "MIT"
+label = "clean"
+attribution = "more-itertools 11.2.1 (PyPI)"
+
+[[item]]
+id = "more_itertools-11.2.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/5d/57/3c4b1c6f2e0cc29ba023802458ea3d2a996f87085559e4a5f2192d549532/more_itertools-11.2.1-py3-none-any.whl"
+sha256 = "35a7377edd1dd6608dcb2cdf534ded55ea32d49448875ad042cd3f879fb1ded0"
+licence = "MIT"
+label = "clean"
+attribution = "more-itertools 11.2.1 (PyPI)"
+
+[[item]]
+id = "decorator-5.3.2.tar.gz"
+url = "https://files.pythonhosted.org/packages/4e/a2/dc08c667e7e51cb035ffab38ae98d7d0f249092591130db4f67dc26b0021/decorator-5.3.2.tar.gz"
+sha256 = "d9883f1b8259e3bfc42565d0bc6fdc760012008552aa449f75efd2d48319b82b"
+licence = "BSD-2-Clause"
+label = "clean"
+attribution = "decorator 5.3.2 (PyPI)"
+
+[[item]]
+id = "decorator-5.3.2-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/c0/bb/03ad4489fe19a410fe0065bbfb5424d28455eac9115e9cee7a56b6b1ec37/decorator-5.3.2-py3-none-any.whl"
+sha256 = "d3fb2a434ac31e231d14175ecbda823d83f26b7e45270cd7cd4d0350264b79e2"
+licence = "BSD-2-Clause"
+label = "clean"
+attribution = "decorator 5.3.2 (PyPI)"
+
+[[item]]
+id = "wrapt-2.5.2.tar.gz"
+url = "https://files.pythonhosted.org/packages/9c/b0/f752d19e1e83ab8bd64aeccfde32ff086aee3ef08520f7340b69a8d0a4d2/wrapt-2.5.2.tar.gz"
+sha256 = "551cb49e88b3722faad780303833bc4fa70685fb1773270fb98b40d39d9fddbf"
+licence = "BSD-2-Clause"
+label = "clean"
+attribution = "wrapt 2.5.2 (PyPI)"
+
+[[item]]
+id = "wrapt-2.5.2-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/77/8b/1ea57b936b70f98e8e7620a352578096d778dbee95b262f73c066d210ffb/wrapt-2.5.2-py3-none-any.whl"
+sha256 = "61eb54e9540ea522c2c4752a57549a83d3c67e6704ed708403d28e067aaf90f0"
+licence = "BSD-2-Clause"
+label = "clean"
+attribution = "wrapt 2.5.2 (PyPI)"
+
+[[item]]
+id = "cachetools-8.0.5.tar.gz"
+url = "https://files.pythonhosted.org/packages/70/8f/a366660659cbbb76e9667021694495a74d4078074320cd6d757aeaa79fa2/cachetools-8.0.5.tar.gz"
+sha256 = "cc2dbc2ee6c37e275b479eb2d3600582ac084a2018c19d2365be32f039264300"
+licence = "MIT"
+label = "clean"
+attribution = "cachetools 8.0.5 (PyPI)"
+
+[[item]]
+id = "cachetools-8.0.5-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/57/5b/ccd719f903d8b6afef153162b51d90fb39fd3fa839203f717b61b6bf1594/cachetools-8.0.5-py3-none-any.whl"
+sha256 = "bfde872a3964b249d4d8ff61a426010e44b2fa95c1984685831f84ceb678dca6"
+licence = "MIT"
+label = "clean"
+attribution = "cachetools 8.0.5 (PyPI)"
+
+[[item]]
+id = "pyasn1-0.6.5.tar.gz"
+url = "https://files.pythonhosted.org/packages/88/7e/3c0da41061a2021cac7cd524fd57092adbe5b515e8bf9005702e366802e2/pyasn1-0.6.5.tar.gz"
+sha256 = "6b11616a6bcf3a40e635f082bb232fa57b5e0dd7f517bd7ddd69ec3794508a47"
+licence = "BSD-2-Clause"
+label = "clean"
+attribution = "pyasn1 0.6.5 (PyPI)"
+
+[[item]]
+id = "pyasn1-0.6.5-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/19/1f/3eefd5c84c35cae44549ce1c7f7e58f7945b34f5a6bce07a135438522073/pyasn1-0.6.5-py3-none-any.whl"
+sha256 = "4017b0fce125096b8573b39c989fdb1a4b19cf761e683398184550fea0e66587"
+licence = "BSD-2-Clause"
+label = "clean"
+attribution = "pyasn1 0.6.5 (PyPI)"
+
+[[item]]
+id = "rsa-4.9.1.tar.gz"
+url = "https://files.pythonhosted.org/packages/da/8a/22b7beea3ee0d44b1916c0c1cb0ee3af23b700b6da9f04991899d0c555d4/rsa-4.9.1.tar.gz"
+sha256 = "e7bdbfdb5497da4c07dfd35530e1a902659db6ff241e39d9953cad06ebd0ae75"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "rsa 4.9.1 (PyPI)"
+
+[[item]]
+id = "rsa-4.9.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/64/8d/0133e4eb4beed9e425d9a98ed6e081a55d195481b7632472be1af08d2f6b/rsa-4.9.1-py3-none-any.whl"
+sha256 = "68635866661c6836b8d39430f97a996acbd61bfa49406748ea243539fe239762"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "rsa 4.9.1 (PyPI)"
+
+[[item]]
+id = "oauthlib-4.0.1.tar.gz"
+url = "https://files.pythonhosted.org/packages/33/17/2bb072de0b990303c985f26869fd47bb179024a051f47e7f9d208eb92f8e/oauthlib-4.0.1.tar.gz"
+sha256 = "3d73febdb6faa00f277c81fb04be7b7586fb96fc3b7f0b9c772dada69a25ede7"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "oauthlib 4.0.1 (PyPI)"
+
+[[item]]
+id = "oauthlib-4.0.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/df/ef/3b8adde1b32a6f540758bff734d3442c621734c83708e5f02b0ba2f43b84/oauthlib-4.0.1-py3-none-any.whl"
+sha256 = "498a298876e996301950a5b053d12c31628bb7b895db03666430c69ce182eb61"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "oauthlib 4.0.1 (PyPI)"
+
+[[item]]
+id = "requests-oauthlib-2.0.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/42/f2/05f29bc3913aea15eb670be136045bf5c5bbf4b99ecb839da9b422bb2c85/requests-oauthlib-2.0.0.tar.gz"
+sha256 = "b3dffaebd884d8cd778494369603a9e7b58d29111bf6b41bdc2dcd87203af4e9"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "requests-oauthlib 2.0.0 (PyPI)"
+
+[[item]]
+id = "requests_oauthlib-2.0.0-py2.py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/3b/5d/63d4ae3b9daea098d5d6f5da83984853c1bbacd5dc826764b249fe119d24/requests_oauthlib-2.0.0-py2.py3-none-any.whl"
+sha256 = "7dd8a5c40426b779b0868c404bdef9768deccf22749cde15852df527e6269b36"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "requests-oauthlib 2.0.0 (PyPI)"
+
+[[item]]
+id = "jmespath-1.1.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/d3/59/322338183ecda247fb5d1763a6cbe46eff7222eaeebafd9fa65d4bf5cb11/jmespath-1.1.0.tar.gz"
+sha256 = "472c87d80f36026ae83c6ddd0f1d05d4e510134ed462851fd5f754c8c3cbb88d"
+licence = "MIT"
+label = "clean"
+attribution = "jmespath 1.1.0 (PyPI)"
+
+[[item]]
+id = "jmespath-1.1.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/14/2f/967ba146e6d58cf6a652da73885f52fc68001525b4197effc174321d70b4/jmespath-1.1.0-py3-none-any.whl"
+sha256 = "a5663118de4908c91729bea0acadca56526eb2698e83de10cd116ae0f4e97c64"
+licence = "MIT"
+label = "clean"
+attribution = "jmespath 1.1.0 (PyPI)"
+
+[[item]]
+id = "s3transfer-0.19.4.tar.gz"
+url = "https://files.pythonhosted.org/packages/0d/61/1ae30166dbcdff16c5ede52db0c896a911f2ca8becd8efa5cce3fd283887/s3transfer-0.19.4.tar.gz"
+sha256 = "5a95b3b2406d40a141aaecc970015a4121fa7a34f6645284066cae069d1fa0e3"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "s3transfer 0.19.4 (PyPI)"
+
+[[item]]
+id = "s3transfer-0.19.4-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/8a/ed/8594f59638e7c96391c6faa86ed7ff69c08ee18cc384af3cfcb374b711ab/s3transfer-0.19.4-py3-none-any.whl"
+sha256 = "9c2dbe1969cf080cbe1da01a99e96875c790dd4c98cfcc87b6f78a88b7b1d34b"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "s3transfer 0.19.4 (PyPI)"
+
+[[item]]
+id = "botocore-1.45.2.tar.gz"
+url = "https://files.pythonhosted.org/packages/31/b7/895fb34e4efd634f11552c0c1d51e0440f69f04b55cc863f7aa9b98e9dc1/botocore-1.45.2.tar.gz"
+sha256 = "5e4592401f31ea60f9bca621af15c6d1bf51e15c014ddef5f906e93298b4a8c6"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "botocore 1.45.2 (PyPI)"
+
+[[item]]
+id = "botocore-1.45.2-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/e6/0f/fd936a78098431494c176d4d42845ff0cd9ec12ddd79da1894e0b82834ce/botocore-1.45.2-py3-none-any.whl"
+sha256 = "6c9f7b49c613e695b5f1be5616b58f109978acbe3b6d9deba7ca073c02846e76"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "botocore 1.45.2 (PyPI)"
+
+[[item]]
+id = "boto3-1.45.2.tar.gz"
+url = "https://files.pythonhosted.org/packages/b3/59/4fd6660e916a53fa75371ec34cb45f5f7b5f527cbbc8ca345f21aa04a7c9/boto3-1.45.2.tar.gz"
+sha256 = "a9d1eca32d65f654be98d89f4713c402ae663dd0687b229e4ac98b0de9ce1106"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "boto3 1.45.2 (PyPI)"
+
+[[item]]
+id = "boto3-1.45.2-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/6c/8c/7038b8b7f940d4bdf9789a3059667f6681a011390546909814c72ec21468/boto3-1.45.2-py3-none-any.whl"
+sha256 = "d657bb4ad994863fe4887b0be689d1c68f269d8c5794a5c18dca8994eca1b350"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "boto3 1.45.2 (PyPI)"
+
+[[item]]
+id = "docutils-0.23.1.tar.gz"
+url = "https://files.pythonhosted.org/packages/aa/ff/f2b6db8d41a56842f480de6ee43f5112f5b40981d99327d3733731b1c376/docutils-0.23.1.tar.gz"
+sha256 = "8a83ac8810e41228b6f20e96a183abd2460a1757f78e2603e3d4b31fe7d29622"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "docutils 0.23.1 (PyPI)"
+
+[[item]]
+id = "docutils-0.23.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/be/fd/feddc9e9b09e73ae49bca0e684b3ac24527e8d14b19acdebb5d9ca25599d/docutils-0.23.1-py3-none-any.whl"
+sha256 = "08633ce67a7bf227823a363043f0b0e7b6d731e473276349f3a44f5cba39b0e4"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "docutils 0.23.1 (PyPI)"
+
+[[item]]
+id = "babel-2.19.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/32/44/744169ce3677a541439bc9506ef08bd85674e9d6e3895ebe5a87ff65fb7a/babel-2.19.0.tar.gz"
+sha256 = "fddd2cbbbac7c299af3c2880be23609c331bd94f0912baca6cb0abfe054dfc27"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "babel 2.19.0 (PyPI)"
+
+[[item]]
+id = "babel-2.19.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/71/3b/ddf4b07be846bfa361683729b5948c9c61a87fbdf09e69540d8e586bb7c5/babel-2.19.0-py3-none-any.whl"
+sha256 = "6d49734aed1d595b2c065d012174df8c83964692f26fc461702281634dd7555b"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "babel 2.19.0 (PyPI)"
+
+[[item]]
+id = "alabaster-1.0.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/a6/f8/d9c74d0daf3f742840fd818d69cfae176fa332022fd44e3469487d5a9420/alabaster-1.0.0.tar.gz"
+sha256 = "c00dca57bca26fa62a6d7d0a9fcce65f3e026e9bfe33e9c538fd3fbb2144fd9e"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "alabaster 1.0.0 (PyPI)"
+
+[[item]]
+id = "alabaster-1.0.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/7e/b3/6b4067be973ae96ba0d615946e314c5ae35f9f993eca561b356540bb0c2b/alabaster-1.0.0-py3-none-any.whl"
+sha256 = "fc6786402dc3fcb2de3cabd5fe455a2db534b371124f1f21de8731783dec828b"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "alabaster 1.0.0 (PyPI)"
+
+[[item]]
+id = "imagesize-2.0.1.tar.gz"
+url = "https://files.pythonhosted.org/packages/fb/5e/513ff06670c84e7b9887c1fdf61b2d42b4f574a831f2f1d2222023049d8a/imagesize-2.0.1.tar.gz"
+sha256 = "b2ba6a4dea487a7ebcd53248d3476aca449d30db12a2dde5e0c5ca9624fd77e5"
+licence = "MIT"
+label = "clean"
+attribution = "imagesize 2.0.1 (PyPI)"
+
+[[item]]
+id = "imagesize-2.0.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/01/f9/575c8d760eae1fc99651b7cc5efd96ad5379ca4d6b53750b0fb4fe983f34/imagesize-2.0.1-py3-none-any.whl"
+sha256 = "ea0c9a0384df69ed86a943a15cde37d0360b82491b3910dc2215e202e62b5b02"
+licence = "MIT"
+label = "clean"
+attribution = "imagesize 2.0.1 (PyPI)"
+
+[[item]]
+id = "snowballstemmer-3.2.1.tar.gz"
+url = "https://files.pythonhosted.org/packages/d3/f5/04e7d0d3e5a8c4cb340e79379b84660ef9e68d080d786e56bbfe8a4a9eac/snowballstemmer-3.2.1.tar.gz"
+sha256 = "9fb598dd17dafe7b3679605b40aa54452dc5fad2fb67c860fffef05f67867fe7"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "snowballstemmer 3.2.1 (PyPI)"
+
+[[item]]
+id = "snowballstemmer-3.2.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/c6/1b/9a7e232c5b4b9bfb260c9967c6439417cc7ce34e1b2fd5220ae54d4f63c1/snowballstemmer-3.2.1-py3-none-any.whl"
+sha256 = "694eb9753e14fb8ad77297fe440605711166191bdffe332027a36c58b5085d78"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "snowballstemmer 3.2.1 (PyPI)"
+
+[[item]]
+id = "sphinx-9.2.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/64/d4/413466f0be8b1cb0e3e43893a148b96d7462d0923d82b4166b21afc5f30c/sphinx-9.2.0.tar.gz"
+sha256 = "90470459f3cab15d9dfed146c71cf77694b0445df17b2e0e69059cb9f7fc9ee4"
+licence = "BSD-2-Clause"
+label = "clean"
+attribution = "sphinx 9.2.0 (PyPI)"
+
+[[item]]
+id = "sphinx-9.2.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/c4/28/a0c50761cd215b7042f4bc617a6bc5c0cd7be62f75bc908e169e28a4d21e/sphinx-9.2.0-py3-none-any.whl"
+sha256 = "4c3ec13b612712c0d3ce4cbdd9e3eb91e68577e07a8e31f32f21cf178453578c"
+licence = "BSD-2-Clause"
+label = "clean"
+attribution = "sphinx 9.2.0 (PyPI)"
+
+[[item]]
+id = "pyparsing-3.3.4.tar.gz"
+url = "https://files.pythonhosted.org/packages/c7/e0/19c8f1e51bdf2c0d288cf7a626aaec489fe1f523510b9a2844bbbc36b74e/pyparsing-3.3.4.tar.gz"
+sha256 = "dc235457bb2f8ec8dd7c902195634c4287a65c7a8cd616570a530538299fc260"
+licence = "MIT"
+label = "clean"
+attribution = "pyparsing 3.3.4 (PyPI)"
+
+[[item]]
+id = "pyparsing-3.3.4-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/ec/8b/ce4d6756098c77d74e9a6d7c9c3f705d72c66f9e05f4af7a0305c6a2dbb3/pyparsing-3.3.4-py3-none-any.whl"
+sha256 = "908d480b884e4c8418067f47abf4c4a90ac920b2b4e9436d6ca18080337b2dac"
+licence = "MIT"
+label = "clean"
+attribution = "pyparsing 3.3.4 (PyPI)"
+
+[[item]]
+id = "cycler-0.12.1.tar.gz"
+url = "https://files.pythonhosted.org/packages/a9/95/a3dbbb5028f35eafb79008e7522a75244477d2838f38cbb722248dabc2a8/cycler-0.12.1.tar.gz"
+sha256 = "88bb128f02ba341da8ef447245a9e138fae777f6a23943da4540077d3601eb1c"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "cycler 0.12.1 (PyPI)"
+
+[[item]]
+id = "cycler-0.12.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/e7/05/c19819d5e3d95294a6f5947fb9b9629efb316b96de511b418c53d245aae6/cycler-0.12.1-py3-none-any.whl"
+sha256 = "85cef7cff222d8644161529808465972e51340599459b8ac3ccbac5a854e0d30"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "cycler 0.12.1 (PyPI)"
+
+[[item]]
+id = "kiwisolver-1.5.1.tar.gz"
+url = "https://files.pythonhosted.org/packages/ba/07/bd78e6a8fae171ea041ef5bba3ed21a003522fa088834b069b1909981f30/kiwisolver-1.5.1.tar.gz"
+sha256 = "f1303ef2eec81262a4b708c3e858afe58d7c75ad91c1c05266eda7673369859a"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "kiwisolver 1.5.1 (PyPI)"
+
+[[item]]
+id = "kiwisolver-1.5.1-cp310-cp310-macosx_10_9_universal2.whl"
+url = "https://files.pythonhosted.org/packages/23/54/1b8d2bc580414cc75b3a5b3d195981a6facacd8a8d986e589d0a3b51a709/kiwisolver-1.5.1-cp310-cp310-macosx_10_9_universal2.whl"
+sha256 = "1acc7e5b7ef05e9da8bb70cd6c7c4513090213d2e1ad9720f599f0bf6c52aec5"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "kiwisolver 1.5.1 (PyPI)"
+
+[[item]]
+id = "fonttools-4.69.1.tar.gz"
+url = "https://files.pythonhosted.org/packages/06/7a/83dd380d74b56a57c3eafce90265035d8727469d05ca4d2942d14367a6c7/fonttools-4.69.1.tar.gz"
+sha256 = "d09a2ea8ed4c71ac52e789ba9313da3e26cee3f812400d7e8a8b3a38d0f98dfe"
+licence = "MIT"
+label = "clean"
+attribution = "fonttools 4.69.1 (PyPI)"
+
+[[item]]
+id = "fonttools-4.69.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/43/ef/3575cacafe63d7d78b639e815bb3637cd0a66c6365efc5aed636a92cdb12/fonttools-4.69.1-py3-none-any.whl"
+sha256 = "20e9dfac71694d9eeae48bb53c877bdf43b914794d69a769940728a1929cc835"
+licence = "MIT"
+label = "clean"
+attribution = "fonttools 4.69.1 (PyPI)"
+
+[[item]]
+id = "networkx-3.7.tar.gz"
+url = "https://files.pythonhosted.org/packages/dc/76/3af777226b63a5e64a6b36b1ec5855c14e2b94a37096d4760e595fc43511/networkx-3.7.tar.gz"
+sha256 = "fd77a511bd90f39f3d016351345b52cf5319b813bdca01de3f755d3cca62e96a"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "networkx 3.7 (PyPI)"
+
+[[item]]
+id = "networkx-3.7-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/7e/cd/fe58041e9011f307c490e3e17dd48cc516448f7c698a3f2d9d9d65d7e6a8/networkx-3.7-py3-none-any.whl"
+sha256 = "e3fd2c13a7814cee3746340d8d7f8598a67f16a58bf47fb7f8793fab6efca1b0"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "networkx 3.7 (PyPI)"
+
+[[item]]
+id = "sympy-1.14.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/83/d3/803453b36afefb7c2bb238361cd4ae6125a569b4db67cd9e79846ba2d68c/sympy-1.14.0.tar.gz"
+sha256 = "d3d3fe8df1e5a0b42f0e7bdf50541697dbe7d23746e894990c030e2b05e72517"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "sympy 1.14.0 (PyPI)"
+
+[[item]]
+id = "sympy-1.14.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/a2/09/77d55d46fd61b4a135c444fc97158ef34a095e5681d0a6c10b75bf356191/sympy-1.14.0-py3-none-any.whl"
+sha256 = "e091cc3e99d2141a0ba2847328f5479b05d94a6635cb96148ccb3f34671bd8f5"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "sympy 1.14.0 (PyPI)"
+
+[[item]]
+id = "mpmath-1.4.1.tar.gz"
+url = "https://files.pythonhosted.org/packages/c5/b0/6de8e78014ff1842a90cc9a56da6ccfb598a5390ed0257fcdb7d9680c18b/mpmath-1.4.1.tar.gz"
+sha256 = "efd6d1b75f09d69524a67609949812668b28e81ecbfe0ab449ced8c13e92642e"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "mpmath 1.4.1 (PyPI)"
+
+[[item]]
+id = "mpmath-1.4.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/13/f2/abeec3db71d221ccd3cd89d206be1fabf5a3ee7178862f5fba23a59607e0/mpmath-1.4.1-py3-none-any.whl"
+sha256 = "dc4f0ea2304480d4a9a48a94c1020571558ade522b44a6912efac63a586e140f"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "mpmath 1.4.1 (PyPI)"
+
+[[item]]
+id = "scipy-1.18.1.tar.gz"
+url = "https://files.pythonhosted.org/packages/7e/74/66de6258867beb2ef08f35f9f2ac017a52cacd5081714d239ff1a442d458/scipy-1.18.1.tar.gz"
+sha256 = "52c4b7422442aba924d03ad4019852b08a92e64ea187b933135687bfe2747307"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "scipy 1.18.1 (PyPI)"
+
+[[item]]
+id = "scipy-1.18.1-cp312-cp312-macosx_10_15_x86_64.whl"
+url = "https://files.pythonhosted.org/packages/18/f7/240c110c08693826b4513a52f5717d62ec7c7af72f2920821247c03b17b3/scipy-1.18.1-cp312-cp312-macosx_10_15_x86_64.whl"
+sha256 = "457fd7a2a8edeb044ab6ffbc0aa03ff6cd18491356e5e0c834d76ce621b916d1"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "scipy 1.18.1 (PyPI)"
+
+[[item]]
+id = "pandas-3.1.2.tar.gz"
+url = "https://files.pythonhosted.org/packages/8e/1c/c72c50f6da0283a55096f004c67ecf8f4523eae4dc97fe2b124332ba58f6/pandas-3.1.2.tar.gz"
+sha256 = "66c6613dbc2b5e47c1e716d8b74e78849e19ec8ef61b60d4752e725bf61e758b"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "pandas 3.1.2 (PyPI)"
+
+[[item]]
+id = "pandas-3.1.2-cp311-cp311-macosx_10_9_x86_64.whl"
+url = "https://files.pythonhosted.org/packages/61/ca/d4b9a632144a8162e13f3bb5839519412eeb9503a3ff9c500bbcf7655d05/pandas-3.1.2-cp311-cp311-macosx_10_9_x86_64.whl"
+sha256 = "85cbe4d138db8270bc8dfbe25876aa5a5e2651e61f333e18f87ce1b582cc887b"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "pandas 3.1.2 (PyPI)"
+
+[[item]]
+id = "tzdata-2026.6.tar.gz"
+url = "https://files.pythonhosted.org/packages/7a/29/6a1391d31cd00ff9e927215a224a880e1e84e826b64ba80a499e51c074d8/tzdata-2026.6.tar.gz"
+sha256 = "85d2cd9c09f81f0bb29db27759fc83af4f1e620efb814f8c5bf8b4cc4feece6d"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "tzdata 2026.6 (PyPI)"
+
+[[item]]
+id = "tzdata-2026.6-py2.py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/0a/66/9a06c2227fedfd4919f0eaaa8b94377d9730882a7e4f95823c9a331ab5e1/tzdata-2026.6-py2.py3-none-any.whl"
+sha256 = "0a10eec6e13ef16b627fabed9a5f2ba61a62b1c67f327305f4e7e412a70b4aec"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "tzdata 2026.6 (PyPI)"
+
+[[item]]
+id = "openpyxl-3.1.5.tar.gz"
+url = "https://files.pythonhosted.org/packages/3d/f9/88d94a75de065ea32619465d2f77b29a0469500e99012523b91cc4141cd1/openpyxl-3.1.5.tar.gz"
+sha256 = "cf0e3cf56142039133628b5acffe8ef0c12bc902d2aadd3e0fe5878dc08d1050"
+licence = "MIT"
+label = "clean"
+attribution = "openpyxl 3.1.5 (PyPI)"
+
+[[item]]
+id = "openpyxl-3.1.5-py2.py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/c0/da/977ded879c29cbd04de313843e76868e6e13408a94ed6b987245dc7c8506/openpyxl-3.1.5-py2.py3-none-any.whl"
+sha256 = "5282c12b107bffeef825f4617dc029afaf41d0ea60823bbb665ef3079dc79de2"
+licence = "MIT"
+label = "clean"
+attribution = "openpyxl 3.1.5 (PyPI)"
+
+[[item]]
+id = "et_xmlfile-2.0.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/d3/38/af70d7ab1ae9d4da450eeec1fa3918940a5fafb9055e934af8d6eb0c2313/et_xmlfile-2.0.0.tar.gz"
+sha256 = "dab3f4764309081ce75662649be815c4c9081e88f0837825f90fd28317d4da54"
+licence = "MIT"
+label = "clean"
+attribution = "et-xmlfile 2.0.0 (PyPI)"
+
+[[item]]
+id = "et_xmlfile-2.0.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/c1/8b/5fe2cc11fee489817272089c4203e679c63b570a5aaeb18d852ae3cbba6a/et_xmlfile-2.0.0-py3-none-any.whl"
+sha256 = "7a91720bc756843502c3b7504c77b8fe44217c85c537d85037f0f536151b2caa"
+licence = "MIT"
+label = "clean"
+attribution = "et-xmlfile 2.0.0 (PyPI)"
+
+[[item]]
+id = "xlrd-2.0.2.tar.gz"
+url = "https://files.pythonhosted.org/packages/07/5a/377161c2d3538d1990d7af382c79f3b2372e880b65de21b01b1a2b78691e/xlrd-2.0.2.tar.gz"
+sha256 = "08b5e25de58f21ce71dc7db3b3b8106c1fa776f3024c54e45b45b374e89234c9"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "xlrd 2.0.2 (PyPI)"
+
+[[item]]
+id = "xlrd-2.0.2-py2.py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/1a/62/c8d562e7766786ba6587d09c5a8ba9f718ed3fa8af7f4553e8f91c36f302/xlrd-2.0.2-py2.py3-none-any.whl"
+sha256 = "ea762c3d29f4cca48d82df517b6d89fbce4db3107f9d78713e48cd321d5c9aa9"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "xlrd 2.0.2 (PyPI)"
+
+[[item]]
+id = "lxml-6.2.1.tar.gz"
+url = "https://files.pythonhosted.org/packages/7c/b6/bf9f4746ced527642368ca56a9afe7f8c640fbf672c0f3d64d90f3d4a11f/lxml-6.2.1.tar.gz"
+sha256 = "6cb01e7459e7a99d0e446ef323ec4e2c50549407d606756d1ed5f3e0dc82b8c6"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "lxml 6.2.1 (PyPI)"
+
+[[item]]
+id = "lxml-6.2.1-cp310-cp310-macosx_10_9_universal2.whl"
+url = "https://files.pythonhosted.org/packages/08/8e/c1dde5c6645ce186082b64816afd20bf5baf32b5e96c738d682ea5051f98/lxml-6.2.1-cp310-cp310-macosx_10_9_universal2.whl"
+sha256 = "954a3e08b1670a91089ed5b7883837318641b3d6bd267136d5dfd08e1b0f447f"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "lxml 6.2.1 (PyPI)"
+
+[[item]]
+id = "soupsieve-4.1.5.tar.gz"
+url = "https://files.pythonhosted.org/packages/6a/1a/6be7f2948e3451db491bda7a8aaa4838d93c41953a3bc450ddba343b2038/soupsieve-4.1.5.tar.gz"
+sha256 = "ecf116ecab8a6e45683751760e7b0808a830695ee0323ccb297bb25cb2f40646"
+licence = "MIT"
+label = "clean"
+attribution = "soupsieve 4.1.5 (PyPI)"
+
+[[item]]
+id = "soupsieve-4.1.5-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/c5/3b/91a60d8304276888a5f4cbf0430de9d8fe68e5ac15e0721f858d368c4011/soupsieve-4.1.5-py3-none-any.whl"
+sha256 = "dc826c879da19a5f4bac5bc326dbf02972eaae9fb63da33737ffa176112e073e"
+licence = "MIT"
+label = "clean"
+attribution = "soupsieve 4.1.5 (PyPI)"
+
+[[item]]
+id = "beautifulsoup4-4.15.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/43/65/318323f98dbee45d42dff61d8f047181bc6f2268a9068cfad035a46be5af/beautifulsoup4-4.15.0.tar.gz"
+sha256 = "288e3ca7d54b06f2ac191970bc275c1939cb46d450b255bf6718b04aa37ab4f7"
+licence = "MIT"
+label = "clean"
+attribution = "beautifulsoup4 4.15.0 (PyPI)"
+
+[[item]]
+id = "beautifulsoup4-4.15.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/88/c6/92fcd42f1ba33e1184263f25bfabf3d27c383410470f169e4b8163bf9c17/beautifulsoup4-4.15.0-py3-none-any.whl"
+sha256 = "d6f88de62e1d4e38ecb1077eb9724cd0eff29d2a08ca16a401e9b9e93f117cf9"
+licence = "MIT"
+label = "clean"
+attribution = "beautifulsoup4 4.15.0 (PyPI)"
+
+[[item]]
+id = "html5lib-1.1.tar.gz"
+url = "https://files.pythonhosted.org/packages/ac/b6/b55c3f49042f1df3dcd422b7f224f939892ee94f22abcf503a9b7339eaf2/html5lib-1.1.tar.gz"
+sha256 = "b2e5b40261e20f354d198eae92afc10d750afb487ed5e50f9c4eaf07c184146f"
+licence = "MIT"
+label = "clean"
+attribution = "html5lib 1.1 (PyPI)"
+
+[[item]]
+id = "html5lib-1.1-py2.py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/6c/dd/a834df6482147d48e225a49515aabc28974ad5a4ca3215c18a882565b028/html5lib-1.1-py2.py3-none-any.whl"
+sha256 = "0d78f8fde1c230e99fe37986a60526d7049ed4bf8a9fadbad5f00e22e58e041d"
+licence = "MIT"
+label = "clean"
+attribution = "html5lib 1.1 (PyPI)"
+
+[[item]]
+id = "webencodings-0.6.1.tar.gz"
+url = "https://files.pythonhosted.org/packages/d5/a0/8fd707bcb776a7be556bad06a2ea5fb9bd519df78ef8e26f70ccf0f38bff/webencodings-0.6.1.tar.gz"
+sha256 = "565f9ad031c702dae404e27a099e3e09186a3ab1b9520f06d215502b651fd910"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "webencodings 0.6.1 (PyPI)"
+
+[[item]]
+id = "webencodings-0.6.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/77/c6/040cbc72480d789a5f40d63fb484d3106554c4dfa2d2b70ad5022057750f/webencodings-0.6.1-py3-none-any.whl"
+sha256 = "7fab6269c8bf237c657876b52058ccb182e861518d1c695c1a9aaa8c1c105d5b"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "webencodings 0.6.1 (PyPI)"
+
+[[item]]
+id = "bleach-6.4.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/48/3c/e12ac860709702bd5ebeb9b56a4fe334f1001246ee1b8f2b7ee28912df7d/bleach-6.4.0.tar.gz"
+sha256 = "4202482733d85cedd04e59fcb2f89f4e4c7c385a78d3c3c23c30446843a37452"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "bleach 6.4.0 (PyPI)"
+
+[[item]]
+id = "bleach-6.4.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/58/9d/40b6267367182187139a4000b82a3b287d84d745bccd808e75d916920e9d/bleach-6.4.0-py3-none-any.whl"
+sha256 = "4b6b6a54fff2e69a3dde9d21cc6301220bee3c3cb792187d11403fd795031081"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "bleach 6.4.0 (PyPI)"
+
+[[item]]
+id = "defusedxml-0.7.1.tar.gz"
+url = "https://files.pythonhosted.org/packages/0f/d5/c66da9b79e5bdb124974bfe172b4daf3c984ebd9c2a06e2b8a4dc7331c72/defusedxml-0.7.1.tar.gz"
+sha256 = "1bb3032db185915b62d7c6209c5a8792be6a32ab2fedacc84e01b52c51aa3e69"
+licence = "PSF-2.0"
+label = "clean"
+attribution = "defusedxml 0.7.1 (PyPI)"
+
+[[item]]
+id = "defusedxml-0.7.1-py2.py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/07/6c/aa3f2f849e01cb6a001cd8554a88d4c77c5c1a31c95bdf1cf9301e6d9ef4/defusedxml-0.7.1-py2.py3-none-any.whl"
+sha256 = "a352e7e428770286cc899e2542b6cdaedb2b4953ff269a210103ec58f6198a61"
+licence = "PSF-2.0"
+label = "clean"
+attribution = "defusedxml 0.7.1 (PyPI)"
+
+[[item]]
+id = "markdown-3.11.4.tar.gz"
+url = "https://files.pythonhosted.org/packages/1c/ff/8644daa33bfdf552c9cfec8d1fc2c690f57a347808f62c406ac6557329c2/markdown-3.11.4.tar.gz"
+sha256 = "c911a757f33d64a2578bed2d20c57e007b2aedd8a67bceabd593b31143d54ead"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "markdown 3.11.4 (PyPI)"
+
+[[item]]
+id = "markdown-3.11.4-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/61/54/188fcc228c71a4ae33244008af08c2e7b1945b657390f56d82dfbe4059f0/markdown-3.11.4-py3-none-any.whl"
+sha256 = "2e30b19cead1968f391206e184ca67dfe6805c2eb8f383fb07b4dc90f8288075"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "markdown 3.11.4 (PyPI)"
+
+[[item]]
+id = "mistune-3.4.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/96/eb/749a4e69bf7396e751ae37444abe997eff2254e695a8095b84d1c89c1181/mistune-3.4.0.tar.gz"
+sha256 = "2eaf7952af928ca8d33b779762effc1da517b62c6ad85ec8ca957e3b07b9782a"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "mistune 3.4.0 (PyPI)"
+
+[[item]]
+id = "mistune-3.4.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/2c/f7/021d590d52c1ac28e3290311776854c6a1c927fa3fb4b25ce74caf937a3d/mistune-3.4.0-py3-none-any.whl"
+sha256 = "d03cec4c8620f21517a996d82d14f3b59c30d79bda2cc6c56bd32b839f18ce6b"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "mistune 3.4.0 (PyPI)"
+
+[[item]]
+id = "tabulate-0.10.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/46/58/8c37dea7bbf769b20d58e7ace7e5edfe65b849442b00ffcdd56be88697c6/tabulate-0.10.0.tar.gz"
+sha256 = "e2cfde8f79420f6deeffdeda9aaec3b6bc5abce947655d17ac662b126e48a60d"
+licence = "MIT"
+label = "clean"
+attribution = "tabulate 0.10.0 (PyPI)"
+
+[[item]]
+id = "tabulate-0.10.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/99/55/db07de81b5c630da5cbf5c7df646580ca26dfaefa593667fc6f2fe016d2e/tabulate-0.10.0-py3-none-any.whl"
+sha256 = "f0b0622e567335c8fabaaa659f1b33bcb6ddfe2e496071b743aa113f8774f2d3"
+licence = "MIT"
+label = "clean"
+attribution = "tabulate 0.10.0 (PyPI)"
+
+[[item]]
+id = "prettytable-3.19.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/a5/40/61fccab02f0021d99251c4a34d989a72a1b76da658f84d87541af709773e/prettytable-3.19.0.tar.gz"
+sha256 = "0ecedd6d9a560b330503bef15791b77954fa46b7123203d91e463330b61959ba"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "prettytable 3.19.0 (PyPI)"
+
+[[item]]
+id = "prettytable-3.19.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/b8/d0/2d400c99b00d83b6aa7a1e595f1ad48fc62e888d5848e9ecbc70622cf067/prettytable-3.19.0-py3-none-any.whl"
+sha256 = "66d0eaf75f21198e92ce09e59a12c140be76c78b8a89252e7e87ac8994f96383"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "prettytable 3.19.0 (PyPI)"
+
+[[item]]
+id = "wcwidth-0.9.6.tar.gz"
+url = "https://files.pythonhosted.org/packages/26/a7/47de4acf6d05145685a9c8ac9de666af935a1cf491197e8add76d4c4f21d/wcwidth-0.9.6.tar.gz"
+sha256 = "17ed780897b9dcc95eb71324425b2bc0500a6f4d4f2461db6ac4fd212daa3f3c"
+licence = "MIT"
+label = "clean"
+attribution = "wcwidth 0.9.6 (PyPI)"
+
+[[item]]
+id = "wcwidth-0.9.6-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/d0/fa/11b9b721d6e4026b4552b5f344e1c115b08684bfb42824d790c060434799/wcwidth-0.9.6-py3-none-any.whl"
+sha256 = "a1e564ff7fc57c735e8d798048c2be7ccad6f6e8caa5e2e44979ec56b98aa85c"
+licence = "MIT"
+label = "clean"
+attribution = "wcwidth 0.9.6 (PyPI)"
+
+[[item]]
+id = "prompt_toolkit-3.0.53.tar.gz"
+url = "https://files.pythonhosted.org/packages/7d/ea/39b988c938f75cb75d7045b5c69f8bfed47ee2152c8837fb403de29d6fb8/prompt_toolkit-3.0.53.tar.gz"
+sha256 = "9ec8a0ad96d5c56148b3f914aa79c1564c3fde5d2e6b876e7bc327e353cf8fa6"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "prompt-toolkit 3.0.53 (PyPI)"
+
+[[item]]
+id = "prompt_toolkit-3.0.53-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/54/6f/84908cad2d6aa5144abcf7b42709fe4fdb459bc640ec7ac5786e7693dabc/prompt_toolkit-3.0.53-py3-none-any.whl"
+sha256 = "01c0891d7f9237d5e339f7d3e42cdae80b7534abb1c7c0e3352efba6231492f2"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "prompt-toolkit 3.0.53 (PyPI)"
+
+[[item]]
+id = "sqlparse-0.6.1.tar.gz"
+url = "https://files.pythonhosted.org/packages/7e/e0/361c764ea58cc1a75f7b4b424a74b08449db8bfa5e9199c7275999fdd1b9/sqlparse-0.6.1.tar.gz"
+sha256 = "ca722573f848ff2d30e40ea30f53a104b7dea7635ea9285891263eb2c58fb6e7"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "sqlparse 0.6.1 (PyPI)"
+
+[[item]]
+id = "sqlparse-0.6.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/df/ff/2fee788e82e75be8f210c65c5d103bf44c880e3769c884652a4cd911b8ba/sqlparse-0.6.1-py3-none-any.whl"
+sha256 = "3be5a72d04c873d690d7c6dedd33d6fae2ef82759881ceec02fc2efd0cba564f"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "sqlparse 0.6.1 (PyPI)"
+
+[[item]]
+id = "sqlalchemy-2.1.10.tar.gz"
+url = "https://files.pythonhosted.org/packages/a2/bb/5779a9a9a8557567a51728bcc402c14adbc5fff9d5fdfef4e47224a1d214/sqlalchemy-2.1.10.tar.gz"
+sha256 = "fea5643722303be9cd9a9bb18924fb451046522d3a83d9b1dea118411575b182"
+licence = "MIT"
+label = "clean"
+attribution = "sqlalchemy 2.1.10 (PyPI)"
+
+[[item]]
+id = "sqlalchemy-2.1.10-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/1d/b2/f7d6a749946b0e032f322f2fa8088084717b5a1aa75432bd9496f2f58518/sqlalchemy-2.1.10-py3-none-any.whl"
+sha256 = "36e0fa81c6913ea27d3d7785a9ee93e3d136563cb70b24b87286de3cd37cf12c"
+licence = "MIT"
+label = "clean"
+attribution = "sqlalchemy 2.1.10 (PyPI)"
+
+[[item]]
+id = "greenlet-3.5.6.tar.gz"
+url = "https://files.pythonhosted.org/packages/3e/6e/0091f175ccd02b02bc8811bbcbcc6ac2e980be116e3b2f7a736ca322bf84/greenlet-3.5.6.tar.gz"
+sha256 = "8e67c43bdfc88d5fee6db0d3e40175b362fc95fb85f0412d233b9b203c53a575"
+licence = "MIT AND PSF-2.0"
+label = "clean"
+attribution = "greenlet 3.5.6 (PyPI)"
+
+[[item]]
+id = "greenlet-3.5.6-cp310-cp310-macosx_11_0_universal2.whl"
+url = "https://files.pythonhosted.org/packages/a7/4f/4af258e1ce388eb64be82d6466b7d0b3bc3eede154e14c3360a76a759b71/greenlet-3.5.6-cp310-cp310-macosx_11_0_universal2.whl"
+sha256 = "95e7c44d072db623a1aab04ce488cf9533294a77ed9d072cd503a3596f4106ac"
+licence = "MIT AND PSF-2.0"
+label = "clean"
+attribution = "greenlet 3.5.6 (PyPI)"
+
+[[item]]
+id = "psutil-7.2.2.tar.gz"
+url = "https://files.pythonhosted.org/packages/aa/c6/d1ddf4abb55e93cebc4f2ed8b5d6dbad109ecb8d63748dd2b20ab5e57ebe/psutil-7.2.2.tar.gz"
+sha256 = "0746f5f8d406af344fd547f1c8daa5f5c33dbc293bb8d6a16d80b4bb88f59372"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "psutil 7.2.2 (PyPI)"
+
+[[item]]
+id = "psutil-7.2.2-cp313-cp313t-macosx_10_13_x86_64.whl"
+url = "https://files.pythonhosted.org/packages/51/08/510cbdb69c25a96f4ae523f733cdc963ae654904e8db864c07585ef99875/psutil-7.2.2-cp313-cp313t-macosx_10_13_x86_64.whl"
+sha256 = "2edccc433cbfa046b980b0df0171cd25bcaeb3a68fe9022db0979e7aa74a826b"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "psutil 7.2.2 (PyPI)"
+
+[[item]]
+id = "pexpect-4.9.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/42/92/cc564bf6381ff43ce1f4d06852fc19a2f11d180f23dc32d9588bee2f149d/pexpect-4.9.0.tar.gz"
+sha256 = "ee7d41123f3c9911050ea2c2dac107568dc43b2d3b0c7557a33212c398ead30f"
+licence = "ISC"
+label = "clean"
+attribution = "pexpect 4.9.0 (PyPI)"
+
+[[item]]
+id = "pexpect-4.9.0-py2.py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/9e/c3/059298687310d527a58bb01f3b1965787ee3b40dce76752eda8b44e9a2c5/pexpect-4.9.0-py2.py3-none-any.whl"
+sha256 = "7236d1e080e4936be2dc3e326cec0af72acf9212a7e1d060210e70a47e253523"
+licence = "ISC"
+label = "clean"
+attribution = "pexpect 4.9.0 (PyPI)"
+
+[[item]]
+id = "ptyprocess-0.7.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/20/e5/16ff212c1e452235a90aeb09066144d0c5a6a8c0834397e03f5224495c4e/ptyprocess-0.7.0.tar.gz"
+sha256 = "5c5d0a3b48ceee0b48485e0c26037c0acd7d29765ca3fbb5cb3831d347423220"
+licence = "ISC"
+label = "clean"
+attribution = "ptyprocess 0.7.0 (PyPI)"
+
+[[item]]
+id = "ptyprocess-0.7.0-py2.py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/22/a6/858897256d0deac81a172289110f31629fc4cee19b6f01283303e18c8db3/ptyprocess-0.7.0-py2.py3-none-any.whl"
+sha256 = "4b41f3967fce3af57cc7e94b888626c18bf37a083e3651ca8feeb66d492fef35"
+licence = "ISC"
+label = "clean"
+attribution = "ptyprocess 0.7.0 (PyPI)"
+
+[[item]]
+id = "tornado-6.6.2.tar.gz"
+url = "https://files.pythonhosted.org/packages/d9/6b/2d39e2981c79955ae24297126a381653932c737d67fb9344759798a1fe50/tornado-6.6.2.tar.gz"
+sha256 = "1e33a35c0c4add27f741305ba03a8730db5d15d2198c7bb85101843822bd1595"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "tornado 6.6.2 (PyPI)"
+
+[[item]]
+id = "tornado-6.6.2-cp311-abi3-macosx_10_9_universal2.whl"
+url = "https://files.pythonhosted.org/packages/6f/c2/0f5e29b1e9c0f99d60d1f1aa8f2451023dd116cd05f33f304074c4a79c58/tornado-6.6.2-cp311-abi3-macosx_10_9_universal2.whl"
+sha256 = "c1df9d6fec69771228f74a597e1d06b54828f6270ab67226c3ccbd27b5d6b86f"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "tornado 6.6.2 (PyPI)"
+
+[[item]]
+id = "pyzmq-27.3.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/e2/e1/ea46ab0d707219c098065a37d2add5b53d3b124241aa19429bcd0863e5b4/pyzmq-27.3.0.tar.gz"
+sha256 = "bbedb3d1d99babc625f1dd9d7438acefd442b36b75073fd6bc1ef7c0a4b96d56"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "pyzmq 27.3.0 (PyPI)"
+
+[[item]]
+id = "pyzmq-27.3.0-cp310-cp310-macosx_10_15_universal2.whl"
+url = "https://files.pythonhosted.org/packages/4e/b6/b03994534e96143fa0a11a126446617e1827d27e3831a3d1ae72bd4502b1/pyzmq-27.3.0-cp310-cp310-macosx_10_15_universal2.whl"
+sha256 = "de47ad29f7fed1a466e0ef34b13ca307cf24aba77c0a21c87e6cae649ad29669"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "pyzmq 27.3.0 (PyPI)"
+
+[[item]]
+id = "traitlets-5.16.1.tar.gz"
+url = "https://files.pythonhosted.org/packages/2c/2e/a7fbfe268c8a3b32546930c0297c101d65a4a14c304ad5790a9f478f0e4e/traitlets-5.16.1.tar.gz"
+sha256 = "ed900c2b631aa3a112811139fa97b8d2c3bad5e989656bba4b7e52c7852c18c1"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "traitlets 5.16.1 (PyPI)"
+
+[[item]]
+id = "traitlets-5.16.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/ad/66/0d785f0bc5e4315a96c989bb476d0fc07ea4f85132550c7b156ca2035d52/traitlets-5.16.1-py3-none-any.whl"
+sha256 = "f775618166caa0396c8e337099240f2bd3e5e917d203b2e6fbe21a58d3cb1f6b"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "traitlets 5.16.1 (PyPI)"
+
+[[item]]
+id = "jedi-0.20.2.tar.gz"
+url = "https://files.pythonhosted.org/packages/b2/3b/16f8642adbb40ed0ee706a59083cb34a7d99b4393ff34de87eea406eda43/jedi-0.20.2.tar.gz"
+sha256 = "51e9459f2384f89b4e5cf3da17f542bfaf83ff33291ff06ef675afdcbf2a8301"
+licence = "MIT"
+label = "clean"
+attribution = "jedi 0.20.2 (PyPI)"
+
+[[item]]
+id = "jedi-0.20.2-py2.py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/23/e3/9128c281649c71379718df4f3bf56ab9963a328a51ced875182047fb3e92/jedi-0.20.2-py2.py3-none-any.whl"
+sha256 = "cd9f187fc3e25f7ebe0f512b436369db1f9d8b7c242a0b23159a7c0fd012fb1b"
+licence = "MIT"
+label = "clean"
+attribution = "jedi 0.20.2 (PyPI)"
+
+[[item]]
+id = "parso-0.8.8.tar.gz"
+url = "https://files.pythonhosted.org/packages/ff/1d/073adceefd3968825e8523143076c24a21046414d0079b830ae5474eb7cb/parso-0.8.8.tar.gz"
+sha256 = "8cc31cc3fce25a75343bfa1bbb4037700fb9f695a6c4c3032b3cc4a53d1b996c"
+licence = "MIT"
+label = "clean"
+attribution = "parso 0.8.8 (PyPI)"
+
+[[item]]
+id = "parso-0.8.8-py2.py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/3f/fc/0a927d03596f10033d4c46170e06428475e2c805dcd374c1ddb605c561cf/parso-0.8.8-py2.py3-none-any.whl"
+sha256 = "240c5454e1bd2bcde472260640c1bd2ca64ca208f9e774296275fe9ee231b98c"
+licence = "MIT"
+label = "clean"
+attribution = "parso 0.8.8 (PyPI)"
+
+[[item]]
+id = "asttokens-3.0.2.tar.gz"
+url = "https://files.pythonhosted.org/packages/25/1e/faf0f247f6f881b98fc4d6d07e14085cb89d13665084e6d6ac1dc2c03d0b/asttokens-3.0.2.tar.gz"
+sha256 = "3ecdbd8f2cc195f53ccada3a613538bb5f9ef6f6869129f13e03c30a677b8fe2"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "asttokens 3.0.2 (PyPI)"
+
+[[item]]
+id = "asttokens-3.0.2-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/d4/2b/04b8a15f3a1c77bc79ddf5c73875327f34b4fa75982df2b76e45e402d364/asttokens-3.0.2-py3-none-any.whl"
+sha256 = "9da13157f5b28becde0bd374fc677dcd3c290614264eff096f167c469cd9f933"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "asttokens 3.0.2 (PyPI)"
+
+[[item]]
+id = "executing-2.3.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/52/92/8a611141e42930c0f194f7504063ab87dfe970cf1a5af28e7703df448734/executing-2.3.0.tar.gz"
+sha256 = "15919cb5d667e5cb4e099511971d00d659573fff2dd5c4e6cd8b71636c7858d2"
+licence = "MIT"
+label = "clean"
+attribution = "executing 2.3.0 (PyPI)"
+
+[[item]]
+id = "executing-2.3.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/4d/dd/8bc67e7d5ffc1d88aa5af511189dfb76dc4e1e5b808fab186146ef2663e5/executing-2.3.0-py3-none-any.whl"
+sha256 = "736e859c9f8701f11fcf516856f26f562e04776387824b43a35a1dfe21c84122"
+licence = "MIT"
+label = "clean"
+attribution = "executing 2.3.0 (PyPI)"
+
+[[item]]
+id = "pure_eval-0.2.4.tar.gz"
+url = "https://files.pythonhosted.org/packages/da/9f/abfd2959e9261dd5217ca8551d4de211ca6ab26fe9b72cf44731ff6c4442/pure_eval-0.2.4.tar.gz"
+sha256 = "260c2774686e651b79f8b8e7fc9d80b3599ea6a66334b47d5f4abb69fc2c0ea1"
+licence = "MIT"
+label = "clean"
+attribution = "pure-eval 0.2.4 (PyPI)"
+
+[[item]]
+id = "pure_eval-0.2.4-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/6d/18/83376915176eb058cb86470eb7396388a13350b09a8f233a79303bbcbc5b/pure_eval-0.2.4-py3-none-any.whl"
+sha256 = "96cae060a313cfaad51bb761278bfb0e62dc0248d9315a81173752dc546cd37a"
+licence = "MIT"
+label = "clean"
+attribution = "pure-eval 0.2.4 (PyPI)"
+
+[[item]]
+id = "stack_data-0.6.3.tar.gz"
+url = "https://files.pythonhosted.org/packages/28/e3/55dcc2cfbc3ca9c29519eb6884dd1415ecb53b0e934862d3559ddcb7e20b/stack_data-0.6.3.tar.gz"
+sha256 = "836a778de4fec4dcd1dcd89ed8abff8a221f58308462e1c4aa2a3cf30148f0b9"
+licence = "MIT"
+label = "clean"
+attribution = "stack-data 0.6.3 (PyPI)"
+
+[[item]]
+id = "stack_data-0.6.3-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/f1/7b/ce1eafaf1a76852e2ec9b22edecf1daa58175c090266e9f6c64afcd81d91/stack_data-0.6.3-py3-none-any.whl"
+sha256 = "d5558e0c25a4cb0853cddad3d77da9891a08cb85dd9f9f91b9f8cd66e511e695"
+licence = "MIT"
+label = "clean"
+attribution = "stack-data 0.6.3 (PyPI)"
+
+[[item]]
+id = "ipython-9.19.1.tar.gz"
+url = "https://files.pythonhosted.org/packages/00/7e/26321a87b91702b94b62a8d90acdbff90d7d928e0216457c24a30dc25b86/ipython-9.19.1.tar.gz"
+sha256 = "8d717edbe293adcb1b9fdeaad7ccfb1573f62d91bc10f0ae62604dbf31e6acac"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "ipython 9.19.1 (PyPI)"
+
+[[item]]
+id = "ipython-9.19.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/06/1f/e56e6060d8607af0ef806d026914dd8e9ba77c8abd633eef94ce6d9eb529/ipython-9.19.1-py3-none-any.whl"
+sha256 = "06158707d8bb83f0bb0f03cc358de185dcf2fe99187bbce03e9971c22616a7c5"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "ipython 9.19.1 (PyPI)"
+
+[[item]]
+id = "matplotlib_inline-0.2.2.tar.gz"
+url = "https://files.pythonhosted.org/packages/bd/c0/9f7c9a46090390368a4d7bcb76bb87a4a36c421e4c0792cdb53486ffac7a/matplotlib_inline-0.2.2.tar.gz"
+sha256 = "72f3fe8fce36b70d4a5b612f899090cd0401deddc4ea90e1572b9f4bfb058c79"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "matplotlib-inline 0.2.2 (PyPI)"
+
+[[item]]
+id = "matplotlib_inline-0.2.2-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/41/09/5b161152e2d90f7b87f781c2e1267494aef9c32498df793f73ad0a0a494a/matplotlib_inline-0.2.2-py3-none-any.whl"
+sha256 = "3c821cf1c209f59fb2d2d64abbf5b23b67bcb2210d663f9918dd851c6da1fcf6"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "matplotlib-inline 0.2.2 (PyPI)"
+
+[[item]]
+id = "isort-9.0.2.tar.gz"
+url = "https://files.pythonhosted.org/packages/da/cf/068066b8fdab91cd40bcd63e483137908710a3d25a4d3a01b538be45d9d6/isort-9.0.2.tar.gz"
+sha256 = "d2298980ce44350f11d9d24c8150eaef1883431ec203dddbb4e9b5c3ceb54c70"
+licence = "MIT"
+label = "clean"
+attribution = "isort 9.0.2 (PyPI)"
+
+[[item]]
+id = "isort-9.0.2-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/8b/c9/0849e74b868ef10312eecfc24278710e97dd14bc49c1df629d7df142d318/isort-9.0.2-py3-none-any.whl"
+sha256 = "6c29deeb39698a8717823b7f75b2ac58c5e8ab8dcf6cf31205a72a6617fb454e"
+licence = "MIT"
+label = "clean"
+attribution = "isort 9.0.2 (PyPI)"
+
+[[item]]
+id = "black-26.12.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/ae/75/6e8df782e8cb88333caac12ec491cd45e350acb6829d6287015fa0f2257e/black-26.12.0.tar.gz"
+sha256 = "2b60cd9e63f3d3e792766392fcefc6319a5d061d087a923e4d794df908c53824"
+licence = "MIT"
+label = "clean"
+attribution = "black 26.12.0 (PyPI)"
+
+[[item]]
+id = "black-26.12.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/20/47/de6871305f4636f4be813066347f3f3413a66060d821086f67a5f9c0d5e2/black-26.12.0-py3-none-any.whl"
+sha256 = "d32b0d93fc87c254d8e6697eb17d1704ccd15447694f1391b2c27795de7c6192"
+licence = "MIT"
+label = "clean"
+attribution = "black 26.12.0 (PyPI)"
+
+[[item]]
+id = "mypy_extensions-1.2.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/d0/6f/43edf3be2748d0e40974a5ee046a8bb4c9961a4bdd3e7d5c6dcbf32d1af6/mypy_extensions-1.2.0.tar.gz"
+sha256 = "c6e275a07f1c2fc096b62940452d0eaa3f3af7de45d704787866240a7c6d5a51"
+licence = "MIT"
+label = "clean"
+attribution = "mypy-extensions 1.2.0 (PyPI)"
+
+[[item]]
+id = "mypy_extensions-1.2.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/b5/99/7b1adac7e97ce7bbda34792dc6e9b2f5cc5cffd1875883f78a818b2a2687/mypy_extensions-1.2.0-py3-none-any.whl"
+sha256 = "993e7a20aa5671eb41a7132cf555af30062da99729601601b9a8382b11cae768"
+licence = "MIT"
+label = "clean"
+attribution = "mypy-extensions 1.2.0 (PyPI)"
+
+[[item]]
+id = "flake8-7.5.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/9a/da/b0d00f8c4c676212284edd3cc3d371588ce0e36a349373c3a01e188b5639/flake8-7.5.0.tar.gz"
+sha256 = "0dab7566341aca0d80aa29b5812bdadf256caa6a63e6068e49ac2649918236a4"
+licence = "MIT"
+label = "clean"
+attribution = "flake8 7.5.0 (PyPI)"
+
+[[item]]
+id = "flake8-7.5.0-py2.py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/5d/57/a3adc5f380f50ef3d01014cb9d3b8c17b25de9b89def20d559def4fc3c4e/flake8-7.5.0-py2.py3-none-any.whl"
+sha256 = "637ea1a443a78ed6ee461725cdf71ca93bc5cde0abf25436dbebdc3880b4e078"
+licence = "MIT"
+label = "clean"
+attribution = "flake8 7.5.0 (PyPI)"
+
+[[item]]
+id = "pycodestyle-2.15.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/86/df/178e41c9ed0ff33c23b3f3757e4e658c889f9abc5ad76ece6cd607b12e9c/pycodestyle-2.15.0.tar.gz"
+sha256 = "318f5db083869b4c4dad922d0b11124fb27ab181b6730b93371da671e31bd50e"
+licence = "MIT"
+label = "clean"
+attribution = "pycodestyle 2.15.0 (PyPI)"
+
+[[item]]
+id = "pycodestyle-2.15.0-py2.py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/56/e2/480bcdb153feecde4d736b18c908c7eee4846f11d7547d2e0c71499af630/pycodestyle-2.15.0-py2.py3-none-any.whl"
+sha256 = "12fd2f73c7b8ee8845a0431111df8faf4c1a07d6e64e2ee7f0c74014dab14181"
+licence = "MIT"
+label = "clean"
+attribution = "pycodestyle 2.15.0 (PyPI)"
+
+[[item]]
+id = "pyflakes-4.1.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/9b/43/f4566b992ab97abd18426aeba516a83c7a833230614a2c3f4d3e9d8ff0f0/pyflakes-4.1.0.tar.gz"
+sha256 = "592beb57058eb82eb190fb7514f2081c555c51000b029ff71286a681e6cf2f83"
+licence = "MIT"
+label = "clean"
+attribution = "pyflakes 4.1.0 (PyPI)"
+
+[[item]]
+id = "pyflakes-4.1.0-py2.py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/fd/52/98c9a0e4718abe887121279457bc7140115df22d714b7183880eb61e359f/pyflakes-4.1.0-py2.py3-none-any.whl"
+sha256 = "b2e05e6bac8e49b67be2a6ffa63422c60f7193fc72e8180255907b41ec997dc1"
+licence = "MIT"
+label = "clean"
+attribution = "pyflakes 4.1.0 (PyPI)"
+
+[[item]]
+id = "mccabe-0.7.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/e7/ff/0ffefdcac38932a54d2b5eed4e0ba8a408f215002cd178ad1df0f2806ff8/mccabe-0.7.0.tar.gz"
+sha256 = "348e0240c33b60bbdf4e523192ef919f28cb2c3d7d5c7794f74009290f236325"
+licence = "MIT"
+label = "clean"
+attribution = "mccabe 0.7.0 (PyPI)"
+
+[[item]]
+id = "mccabe-0.7.0-py2.py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/27/1a/1f68f9ba0c207934b35b86a8ca3aad8395a3d6dd7921c0686e23853ff5a9/mccabe-0.7.0-py2.py3-none-any.whl"
+sha256 = "6c2d30ab6be0e4a46919781807b4f0d834ebdd6c6e3dca0bda5a15f863427b6e"
+licence = "MIT"
+label = "clean"
+attribution = "mccabe 0.7.0 (PyPI)"
+
+[[item]]
+id = "tomli_w-1.2.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/19/75/241269d1da26b624c0d5e110e8149093c759b7a286138f4efd61a60e75fe/tomli_w-1.2.0.tar.gz"
+sha256 = "2dd14fac5a47c27be9cd4c976af5a12d87fb1f0b4512f81d69cce3b35ae25021"
+licence = "MIT"
+label = "clean"
+attribution = "tomli-w 1.2.0 (PyPI)"
+
+[[item]]
+id = "tomli_w-1.2.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/c7/18/c86eb8e0202e32dd3df50d43d7ff9854f8e0603945ff398974c1d91ac1ef/tomli_w-1.2.0-py3-none-any.whl"
+sha256 = "188306098d013b691fcadc011abd66727d3c414c571bb01b1a174ba8c983cf90"
+licence = "MIT"
+label = "clean"
+attribution = "tomli-w 1.2.0 (PyPI)"
+
+[[item]]
+id = "msgpack-1.2.4.tar.gz"
+url = "https://files.pythonhosted.org/packages/cc/52/1ec7ead2c7528bf3d1db73e886fa4df10f9e6f0eb7854a448b7090cfcef7/msgpack-1.2.4.tar.gz"
+sha256 = "475c44e12f2a5de766a8448783f149c9b33f3f49b88953c6cd739a77d93c732c"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "msgpack 1.2.4 (PyPI)"
+
+[[item]]
+id = "msgpack-1.2.4-cp310-cp310-macosx_10_9_x86_64.whl"
+url = "https://files.pythonhosted.org/packages/a3/d0/68889d2fcead0e81470cf28346a0fce80c451a3e7df9d74b0837f517027e/msgpack-1.2.4-cp310-cp310-macosx_10_9_x86_64.whl"
+sha256 = "2a4e141a9c91d1502cf98f9ca9f87af222c7857e2bfa49c1d81343157c38a28e"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "msgpack 1.2.4 (PyPI)"
+
+[[item]]
+id = "pycparser-3.12.tar.gz"
+url = "https://files.pythonhosted.org/packages/cb/27/eeb9f307bf07060f3d9f9aa0fb8c15b01bdfded0a941e4b2719c7f94cacd/pycparser-3.12.tar.gz"
+sha256 = "f03387877eab82ce01bbdfd0ba7252ee55a90b1c708d5129e2ce915475cf1db6"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "pycparser 3.12 (PyPI)"
+
+[[item]]
+id = "pycparser-3.12-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8bf8bbf334dd7368d8dadf/pycparser-3.12-py3-none-any.whl"
+sha256 = "a076f3f489b39b43ed13563a1dafe42447445bec2e294154ec5c57fcdda4c85e"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "pycparser 3.12 (PyPI)"
+
+[[item]]
+id = "cryptography-51.0.1.tar.gz"
+url = "https://files.pythonhosted.org/packages/e5/a7/3c9b78fd33e9c264b88fb9233dba784eb3516c892386b404f93e4cb5c68b/cryptography-51.0.1.tar.gz"
+sha256 = "1f763c5bcb70bd3edcf94ba085ea576de3e1f8ca77703b7c06838a67762d7483"
+licence = "Apache-2.0 OR BSD-3-Clause"
+label = "clean"
+attribution = "cryptography 51.0.1 (PyPI)"
+
+[[item]]
+id = "cryptography-51.0.1-cp311-abi3-macosx_11_0_arm64.whl"
+url = "https://files.pythonhosted.org/packages/49/7f/8e4e67c45d820ac683a7c99e0542f2f2a30cc7431f1233bda41669edbd29/cryptography-51.0.1-cp311-abi3-macosx_11_0_arm64.whl"
+sha256 = "bd30acaa76c9f3a0037cb2a9250558bf207b98b9fc97dc1322654986f8a789c2"
+licence = "Apache-2.0 OR BSD-3-Clause"
+label = "clean"
+attribution = "cryptography 51.0.1 (PyPI)"
+
+[[item]]
+id = "pynacl-1.6.2.tar.gz"
+url = "https://files.pythonhosted.org/packages/d9/9a/4019b524b03a13438637b11538c82781a5eda427394380381af8f04f467a/pynacl-1.6.2.tar.gz"
+sha256 = "018494d6d696ae03c7e656e5e74cdfd8ea1326962cc401bcf018f1ed8436811c"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "pynacl 1.6.2 (PyPI)"
+
+[[item]]
+id = "pynacl-1.6.2-cp314-cp314t-macosx_10_10_universal2.whl"
+url = "https://files.pythonhosted.org/packages/4b/79/0e3c34dc3c4671f67d251c07aa8eb100916f250ee470df230b0ab89551b4/pynacl-1.6.2-cp314-cp314t-macosx_10_10_universal2.whl"
+sha256 = "622d7b07cc5c02c666795792931b50c91f3ce3c2649762efb1ef0d5684c81594"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "pynacl 1.6.2 (PyPI)"
+
+[[item]]
+id = "bcrypt-5.1.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/56/71/ec2b7986aa3de83aa66d64a7e7d151efef639fba5d731b6cb2001d141b3b/bcrypt-5.1.0.tar.gz"
+sha256 = "2af663381d5f8846b05b05b375ec6f86f6d483990f4b902e95cf287ed86a8e77"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "bcrypt 5.1.0 (PyPI)"
+
+[[item]]
+id = "bcrypt-5.1.0-cp314-cp314t-macosx_11_0_arm64.whl"
+url = "https://files.pythonhosted.org/packages/d2/bd/f790e232c7370c0c96976a64c76bd0700b79d6207b1217f863f8963d8075/bcrypt-5.1.0-cp314-cp314t-macosx_11_0_arm64.whl"
+sha256 = "1257143a8f62de7662780e24ff4a982f21ac7eda32e55c534d18ceecb5054a7d"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "bcrypt 5.1.0 (PyPI)"
+
+[[item]]
+id = "invoke-3.0.3.tar.gz"
+url = "https://files.pythonhosted.org/packages/33/f6/227c48c5fe47fa178ccf1fda8f047d16c97ba926567b661e9ce2045c600c/invoke-3.0.3.tar.gz"
+sha256 = "437b6a622223824380bfb4e64f612711a6b648c795f565efc8625af66fb57f0c"
+licence = "BSD-2-Clause"
+label = "clean"
+attribution = "invoke 3.0.3 (PyPI)"
+
+[[item]]
+id = "invoke-3.0.3-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/5a/de/bbc12563bbf979618d17625a4e753ff7a078523e28d870d3626daa97261a/invoke-3.0.3-py3-none-any.whl"
+sha256 = "f11327165e5cbb89b2ad1d88d3292b5113332c43b8553b494da435d6ec6f5053"
+licence = "BSD-2-Clause"
+label = "clean"
+attribution = "invoke 3.0.3 (PyPI)"
+
+[[item]]
+id = "fabric-3.2.3.tar.gz"
+url = "https://files.pythonhosted.org/packages/e3/7e/29cd6237c3b7ce79c3ca945eb99ab5affd101db54b2f7a78dde0cfa19fd4/fabric-3.2.3.tar.gz"
+sha256 = "dcbd2c47ad87688facaef5cc11aab6d1ec9ed05645fed97a5de7204d5d17cc44"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "fabric 3.2.3 (PyPI)"
+
+[[item]]
+id = "fabric-3.2.3-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/37/f9/f8497ef8b873a8bb2a750ee2a6c5f0fc22258e1acb6245fd237042a6c279/fabric-3.2.3-py3-none-any.whl"
+sha256 = "ce61917f4f398018337ce279b357650a3a74baecf3fdd53a5839013944af965e"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "fabric 3.2.3 (PyPI)"
+
+[[item]]
+id = "gunicorn-27.0.1.tar.gz"
+url = "https://files.pythonhosted.org/packages/0e/fc/7fd4bbebc1d17394a5c98f0ef565da3341dbb664748d1bebedefead356ee/gunicorn-27.0.1.tar.gz"
+sha256 = "b1514965361c8b7e8107a80aa2a92636878df1ccfac6dd204a676426e04d9e3e"
+licence = "MIT"
+label = "clean"
+attribution = "gunicorn 27.0.1 (PyPI)"
+
+[[item]]
+id = "gunicorn-27.0.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/f7/46/19ce73424bc4bcac3f0c104950fa776abdfa4515f25104916a62b63b672a/gunicorn-27.0.1-py3-none-any.whl"
+sha256 = "378b26b9a38adcf4592f28828233c1716acc55e833ea06bf48719782efaa0d10"
+licence = "MIT"
+label = "clean"
+attribution = "gunicorn 27.0.1 (PyPI)"
+
+[[item]]
+id = "uvicorn-0.58.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/2c/8f/89bff6f7703a2663a234374ee3ae9ec6b99815cb4cfbec2b9f78f781b749/uvicorn-0.58.0.tar.gz"
+sha256 = "fa388b2da85283ab6fe2d656cff2c5e067c510b10db907ef71b5903deca4c62f"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "uvicorn 0.58.0 (PyPI)"
+
+[[item]]
+id = "uvicorn-0.58.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/0c/91/6f86d2781c752382f77f9b7f1dbbbaafd5172e9cc7b36a9804f99a0d9007/uvicorn-0.58.0-py3-none-any.whl"
+sha256 = "438461e63406d4d7688c70cfe5b83ac9bbb3dae0554e653fe4d154c64665603e"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "uvicorn 0.58.0 (PyPI)"
+
+[[item]]
+id = "starlette-1.10.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/48/bb/3d8757f21e9a53d9035c9eb039a777047139a16bfdbedfc7a58241c3d914/starlette-1.10.0.tar.gz"
+sha256 = "b8399098d4c1e3522734f7235dc79b1fc967f96cf139c81e0fa30479e0685f9b"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "starlette 1.10.0 (PyPI)"
+
+[[item]]
+id = "starlette-1.10.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/88/2e/947cfe02def9371c07cd5bf5b6b61c829e9aecb9904db02a66cfafbc1eec/starlette-1.10.0-py3-none-any.whl"
+sha256 = "478c0ab3b4ced6e82719849c118fa406f0278a3499c1a898cd15cd31bdc38ce4"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "starlette 1.10.0 (PyPI)"
+
+[[item]]
+id = "fastapi-0.168.2.tar.gz"
+url = "https://files.pythonhosted.org/packages/35/69/8da061244fcd8caf452c6e1ad5e42694657ae6f6ea1788403e64d624848f/fastapi-0.168.2.tar.gz"
+sha256 = "dd88e50ac4a628d3a999bcd7ae8f466a222afb1934ec9fea9387dbe846abfe75"
+licence = "MIT"
+label = "clean"
+attribution = "fastapi 0.168.2 (PyPI)"
+
+[[item]]
+id = "fastapi-0.168.2-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/18/89/6da327aa107367459385a5ff0fdb75ae62401fef0b636de650ff35d22214/fastapi-0.168.2-py3-none-any.whl"
+sha256 = "da113b977022dc1deb07335aa10ff1cdd48d2f73a660d76fb85a4830cc5a8877"
+licence = "MIT"
+label = "clean"
+attribution = "fastapi 0.168.2 (PyPI)"
+
+[[item]]
+id = "websockets-17.4.tar.gz"
+url = "https://files.pythonhosted.org/packages/75/79/590c5f0cc7d1661195aeefccb0e342b79f4c77d368d526d028821a390332/websockets-17.4.tar.gz"
+sha256 = "09d3939b70df0c8ad2da145ebd50978bccaee1d565e838b0e7921a34d38571eb"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "websockets 17.4 (PyPI)"
+
+[[item]]
+id = "websockets-17.4-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/eb/27/9db924cb0dbf22eade78d98fbae77790f9bf6bc729e6ab29aef9d68e4156/websockets-17.4-py3-none-any.whl"
+sha256 = "c6bd2c9781915592b209160d0f017d4c7c82ad53075e6b0c24d2a89299e7f9e9"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "websockets 17.4 (PyPI)"
+
+[[item]]
+id = "aiohttp-3.14.5.tar.gz"
+url = "https://files.pythonhosted.org/packages/6c/4c/bdccd81e9ee225b69c60e7766c9a5b05364f118f4d383713b89a682d772d/aiohttp-3.14.5.tar.gz"
+sha256 = "5558a7f5a05af9ecf744af91e5baefc436f93c9333e656c27ec253f9a6bbe178"
+licence = "Apache-2.0 AND MIT"
+label = "clean"
+attribution = "aiohttp 3.14.5 (PyPI)"
+
+[[item]]
+id = "aiohttp-3.14.5-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/68/30/173960c42b05a6c59f7558e4b12a4b0d9ba376cf6aa9bde7f9e08a30ca8d/aiohttp-3.14.5-py3-none-any.whl"
+sha256 = "efc21a454892828368b11c2c780de0ff8bc991f73f6b99c6b66e56205470929b"
+licence = "Apache-2.0 AND MIT"
+label = "clean"
+attribution = "aiohttp 3.14.5 (PyPI)"
+
+[[item]]
+id = "yarl-1.25.1.tar.gz"
+url = "https://files.pythonhosted.org/packages/75/16/e8be8e2fb175bbf41a0680381a319f1199fae256588241a2ac8677eafb49/yarl-1.25.1.tar.gz"
+sha256 = "03dd38de09bc213e9a8b29761eec33ee1d5318dac0e49d8af36e4d27830e23a7"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "yarl 1.25.1 (PyPI)"
+
+[[item]]
+id = "yarl-1.25.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/54/22/318c7980066769c6bcd9221ed2248294f5698811da099013098c670565ed/yarl-1.25.1-py3-none-any.whl"
+sha256 = "681c758b0490f9e96b78e5fa8e8dc6e648e9185bb6eaebe73183c33ea0c445f3"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "yarl 1.25.1 (PyPI)"
+
+[[item]]
+id = "multidict-7.3.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/92/4d/3739e382b5af9b00f9a28e139931dcdb435e846627799766888ade5ffffa/multidict-7.3.0.tar.gz"
+sha256 = "585b872616cf8b13fb406ade703174f8adc7787e947e2819ce7558cb6e56ae1c"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "multidict 7.3.0 (PyPI)"
+
+[[item]]
+id = "multidict-7.3.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/ec/38/b3f8b95b76e9d02532d6fffce4ff475ab2e0968b9d25fbcb1041424f5fac/multidict-7.3.0-py3-none-any.whl"
+sha256 = "d1d864bdcc5bc0e1cbd1d0c2a4ade7ce7e5474955440a60fb1fd6d0196657fdb"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "multidict 7.3.0 (PyPI)"
+
+[[item]]
+id = "frozenlist-1.8.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/2d/f5/c831fac6cc817d26fd54c7eaccd04ef7e0288806943f7cc5bbf69f3ac1f0/frozenlist-1.8.0.tar.gz"
+sha256 = "3ede829ed8d842f6cd48fc7081d7a41001a56f1f38603f9d49bf3020d59a31ad"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "frozenlist 1.8.0 (PyPI)"
+
+[[item]]
+id = "frozenlist-1.8.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/9a/9a/e35b4a917281c0b8419d4207f4334c8e8c5dbf4f3f5f9ada73958d937dcc/frozenlist-1.8.0-py3-none-any.whl"
+sha256 = "0c18a16eab41e82c295618a77502e17b195883241c563b00f0aa5106fc4eaa0d"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "frozenlist 1.8.0 (PyPI)"
+
+[[item]]
+id = "aiosignal-1.4.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/61/62/06741b579156360248d1ec624842ad0edf697050bbaf7c3e46394e106ad1/aiosignal-1.4.0.tar.gz"
+sha256 = "f47eecd9468083c2029cc99945502cb7708b082c232f9aca65da147157b251c7"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "aiosignal 1.4.0 (PyPI)"
+
+[[item]]
+id = "aiosignal-1.4.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/fb/76/641ae371508676492379f16e2fa48f4e2c11741bd63c48be4b12a6b09cba/aiosignal-1.4.0-py3-none-any.whl"
+sha256 = "053243f8b92b990551949e63930a839ff0cf0b0ebbe0597b0f3fb19e1a0fe82e"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "aiosignal 1.4.0 (PyPI)"
+
+[[item]]
+id = "async_timeout-5.0.1.tar.gz"
+url = "https://files.pythonhosted.org/packages/a5/ae/136395dfbfe00dfc94da3f3e136d0b13f394cba8f4841120e34226265780/async_timeout-5.0.1.tar.gz"
+sha256 = "d9321a7a3d5a6a5e187e824d2fa0793ce379a202935782d555d6e9d2735677d3"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "async-timeout 5.0.1 (PyPI)"
+
+[[item]]
+id = "async_timeout-5.0.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/fe/ba/e2081de779ca30d473f21f5b30e0e737c438205440784c7dfc81efc2b029/async_timeout-5.0.1-py3-none-any.whl"
+sha256 = "39e3809566ff85354557ec2398b55e096c8364bacac9405a7a1fa429e77fe76c"
+licence = "Apache-2.0"
+label = "clean"
+attribution = "async-timeout 5.0.1 (PyPI)"
+
+[[item]]
+id = "redis-8.2.1.tar.gz"
+url = "https://files.pythonhosted.org/packages/82/98/b959e0b1c336b3057d1e7b647dc4a11915be1b52314ee00ca85bde731f33/redis-8.2.1.tar.gz"
+sha256 = "5006c60d5f9d2e907cd8e6c6c86353cac4e98373a3325f12bbfca8d160c5f9c7"
+licence = "MIT"
+label = "clean"
+attribution = "redis 8.2.1 (PyPI)"
+
+[[item]]
+id = "redis-8.2.1-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/e4/ac/32e3a507056214c5432fd1912784d1ba69330b0eef434873531c5b467994/redis-8.2.1-py3-none-any.whl"
+sha256 = "950fa56fe0e16d12f82ab793875f7516dcb3d0d42151accbdfed5a8775c971b1"
+licence = "MIT"
+label = "clean"
+attribution = "redis 8.2.1 (PyPI)"
+
+[[item]]
+id = "celery-5.7.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/ef/f7/166bfd22cbd0dd4f77715ddd207881c1332cd1f304d79b1a123aff7cdf10/celery-5.7.0.tar.gz"
+sha256 = "6a5dfcf6662287204f009a02002b9e66c83d4105e47ebabdc7079108772fc6f0"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "celery 5.7.0 (PyPI)"
+
+[[item]]
+id = "celery-5.7.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/e9/cf/cd7fcb9d8f5a21fa420ddf19ee96969e36820182275a731abdf4260ed86a/celery-5.7.0-py3-none-any.whl"
+sha256 = "18310a9c919f9029e4735367484d93e6a25cdfd30afdc474622cc263d9b35f6e"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "celery 5.7.0 (PyPI)"
+
+[[item]]
+id = "kombu-5.7.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/57/31/3e632ebce43c684dcc6eead4660b33307e6153be87e33c14e1ed9875deff/kombu-5.7.0.tar.gz"
+sha256 = "31e62fdfd2381caa3422f8e02b84a491d9a2180ddda74507b57f4cb1e1c2c2c9"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "kombu 5.7.0 (PyPI)"
+
+[[item]]
+id = "kombu-5.7.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/84/20/f73d8e0bff9708b0f2337220be1b5d7ebd738bc3a89b63cf44d257157014/kombu-5.7.0-py3-none-any.whl"
+sha256 = "dede73bff4c89175be382c4203d2f167cf7017c384396ec75c36a1b5678f1587"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "kombu 5.7.0 (PyPI)"
+
+[[item]]
+id = "vine-5.1.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/bd/e4/d07b5f29d283596b9727dd5275ccbceb63c44a1a82aa9e4bfd20426762ac/vine-5.1.0.tar.gz"
+sha256 = "8b62e981d35c41049211cf62a0a1242d8c1ee9bd15bb196ce38aefd6799e61e0"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "vine 5.1.0 (PyPI)"
+
+[[item]]
+id = "vine-5.1.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/03/ff/7c0c86c43b3cbb927e0ccc0255cb4057ceba4799cd44ae95174ce8e8b5b2/vine-5.1.0-py3-none-any.whl"
+sha256 = "40fdf3c48b2cfe1c38a49e9ae2da6fda88e4794c810050a728bd7413811fb1dc"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "vine 5.1.0 (PyPI)"
+
+[[item]]
+id = "amqp-5.4.2.tar.gz"
+url = "https://files.pythonhosted.org/packages/4b/46/64c69cdd9705a5b312920cf76c3cb7c2c4718ffeafbfbcf87a842890765e/amqp-5.4.2.tar.gz"
+sha256 = "9362660c4a31150cf18e78cae2ce8aa1e929fc6c6739e69f6dd5dbea9c3edc82"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "amqp 5.4.2 (PyPI)"
+
+[[item]]
+id = "amqp-5.4.2-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/e1/1d/2da3a059d2736e2ad8104762f93ad2145b6b0586aaa6be5290bab5d96c68/amqp-5.4.2-py3-none-any.whl"
+sha256 = "e6e756b15c89c86818b48a4947a424706238afbf67d457428d3269bc4590db9e"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "amqp 5.4.2 (PyPI)"
+
+[[item]]
+id = "billiard-4.3.2.tar.gz"
+url = "https://files.pythonhosted.org/packages/96/ba/4ee8c6d14b3e9b5ce89b5b070f1352e6cadefde3f6bc36afcfee5e7158a2/billiard-4.3.2.tar.gz"
+sha256 = "9eb83c99b1cf7acb1fed86c1dfd477157000a1a2c0108005c1e5837b55d2acba"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "billiard 4.3.2 (PyPI)"
+
+[[item]]
+id = "billiard-4.3.2-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/21/05/3d445479b3f7e4ae0901cdf2c45f561b436d1a5b8ed1c5c97e260152ae50/billiard-4.3.2-py3-none-any.whl"
+sha256 = "37735a7b4117aafa73532b3b493db4c02fb85c0e69d5f3447f113fd30ff27872"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "billiard 4.3.2 (PyPI)"
+
+[[item]]
+id = "python_dotenv-1.2.4.tar.gz"
+url = "https://files.pythonhosted.org/packages/74/26/2fbeedb218a787a5eea551c7532cac4e009f83d689dd2faa0d0353473f86/python_dotenv-1.2.4.tar.gz"
+sha256 = "f0d53e69935a851c0dcc78f3ab7aaccd8cabef0b92382b576b824212902873c0"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "python-dotenv 1.2.4 (PyPI)"
+
+[[item]]
+id = "python_dotenv-1.2.4-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/60/d1/38f3a3405989a89ac18390803e70c6ad7c7760da4f9b83cbeca0c44a0c72/python_dotenv-1.2.4-py3-none-any.whl"
+sha256 = "42269a8a5b3fd54ffa6f3d84b18abed50064717576b4ecf03dc4a55d8aa04fdc"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "python-dotenv 1.2.4 (PyPI)"
+
+[[item]]
+id = "jsonschema-4.26.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/b3/fc/e067678238fa451312d4c62bf6e6cf5ec56375422aee02f9cb5f909b3047/jsonschema-4.26.0.tar.gz"
+sha256 = "0c26707e2efad8aa1bfc5b7ce170f3fccc2e4918ff85989ba9ffa9facb2be326"
+licence = "MIT"
+label = "clean"
+attribution = "jsonschema 4.26.0 (PyPI)"
+
+[[item]]
+id = "jsonschema-4.26.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/69/90/f63fb5873511e014207a475e2bb4e8b2e570d655b00ac19a9a0ca0a385ee/jsonschema-4.26.0-py3-none-any.whl"
+sha256 = "d489f15263b8d200f8387e64b4c3a75f06629559fb73deb8fdfb525f2dab50ce"
+licence = "MIT"
+label = "clean"
+attribution = "jsonschema 4.26.0 (PyPI)"
+
+[[item]]
+id = "referencing-0.37.0.tar.gz"
+url = "https://files.pythonhosted.org/packages/22/f5/df4e9027acead3ecc63e50fe1e36aca1523e1719559c499951bb4b53188f/referencing-0.37.0.tar.gz"
+sha256 = "44aefc3142c5b842538163acb373e24cce6632bd54bdb01b21ad5863489f50d8"
+licence = "MIT"
+label = "clean"
+attribution = "referencing 0.37.0 (PyPI)"
+
+[[item]]
+id = "referencing-0.37.0-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/2c/58/ca301544e1fa93ed4f80d724bf5b194f6e4b945841c5bfd555878eea9fcb/referencing-0.37.0-py3-none-any.whl"
+sha256 = "381329a9f99628c9069361716891d34ad94af76e461dcb0335825aecc7692231"
+licence = "MIT"
+label = "clean"
+attribution = "referencing 0.37.0 (PyPI)"
+
+[[item]]
+id = "rpds_py-2026.9.1.tar.gz"
+url = "https://files.pythonhosted.org/packages/42/68/3bd46b8a5e01d3c2ebdf9c5e9497912e3fe0cde02bac21a7130ca866e403/rpds_py-2026.9.1.tar.gz"
+sha256 = "4793ef7f78268b124b73fa933440f01d258bbae01de9fa53e9080c9ab0425a12"
+licence = "MIT"
+label = "clean"
+attribution = "rpds-py 2026.9.1 (PyPI)"
+
+[[item]]
+id = "rpds_py-2026.9.1-cp311-cp311-macosx_10_12_x86_64.whl"
+url = "https://files.pythonhosted.org/packages/f5/6d/ddb8dfcf41892ba9c672d27988592c038d30db61708230313831b6780a1b/rpds_py-2026.9.1-cp311-cp311-macosx_10_12_x86_64.whl"
+sha256 = "2711d29b653b3bce48a63d18b9c6b53274669e6d6c4094dddeb4d9a0e45128b2"
+licence = "MIT"
+label = "clean"
+attribution = "rpds-py 2026.9.1 (PyPI)"
+
+[[item]]
+id = "jsonpointer-3.12.tar.gz"
+url = "https://files.pythonhosted.org/packages/46/cb/2c3112a061a718d93866c2555dad1e9d53865e4703d0f3be550d252b277b/jsonpointer-3.12.tar.gz"
+sha256 = "7a3dcc11b64053eaa9c549e85e413f8d40a075215f793a331bed9182a14251ae"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "jsonpointer 3.12 (PyPI)"
+
+[[item]]
+id = "jsonpointer-3.12-py3-none-any.whl"
+url = "https://files.pythonhosted.org/packages/72/07/3c953fceee478798f6bdf7b39e0da0793f437e8b5f9e9e1360fba32fb25c/jsonpointer-3.12-py3-none-any.whl"
+sha256 = "89f391335ee2719ae72149e1bf30a4d4c7c5d92f15a3f53faa8d20cc7c6c7f19"
+licence = "BSD-3-Clause"
+label = "clean"
+attribution = "jsonpointer 3.12 (PyPI)"

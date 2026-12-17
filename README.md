@@ -12,9 +12,29 @@ analysis of suspicious file names and media content.
 - `data/` – data manifests (url, sha256, licence); the data itself is never in git
 - `prep/` – CPU stage: download + verify, cover tiles, stego embedding, training shards
 - `train/` – training: `m6_jpeg_stego.py` (GPU), `m1_names.py` / `m3_structure.py` (CPU only)
-- `export/` – ONNX export and checks; `features/` – interface to `filia features` (placeholder)
-- `eval/` – `cpu_bench.py`: CPU speed + quality of exported models, int8 variants, verdicts
+- `export/` – ONNX export and checks; `features/` – wrapper over FILia's `filia features` (run with `--no-config`)
+  (every feature is computed by FILia's own Rust code), joined with a corpus index
+- `eval/` – `matrix.py`: detection matrix per FILia component on the shared corpus (unique detections, false alarms per 100k, recall per family; see `docs/EVALUATION.md`); `engines.py`: ClamAV and sandbox results as extra engines; `cpu_bench.py`: CPU speed + quality of exported models, int8 variants, verdicts
+- `corpus/` – `sources.toml` (every corpus source: URL, pinned revision/SHA-256, licence, bad/clean, enabled or not) and `fetch.py`, which downloads them and writes the corpus index; `gen/` – seeded, harmless generators for the synthetic bad families
+- `docs/EVALUATION.md` – the shared evaluation corpus, licences, how to fetch it and run the matrix, first results
+- `tests/` – `uv run --group dev pytest` (no network)
 - `aws/` – setup, launch (Spot with on-demand fallback), results and cleanup scripts
+
+M3 (structure trees) answers one question: does a tree model find files the rules miss, on attack
+families it has never seen? It reads a corpus index (`{"path", "sha256", "label", "family",
+"group", "source", "license"}` per line), extracts features with `filia features`, and reports
+leave-one-family-out recall at FPR 1e-4 and 1e-3 (clean files split by group) next to the
+rules-only baseline on the same files (any FILia finding at medium or above), the uplift and the
+files only the model finds. 1e-4 needs at least 10,000 clean files; with fewer it is not reported.
+
+```bash
+uv sync --group cpu --group dev
+uv run python -I -m train.m3_structure --index /data/corpus/index.jsonl \
+    --filia /path/to/filia --features-out runs/m3/features.jsonl --out runs/m3
+uv run python -I -m train.m3_structure --demo --out /tmp/m3-demo    # wiring test, no data
+uv run --group prep python -I -m prep.toy_corpus --out /tmp/toy     # small labelled toy corpus
+uv run python -m pytest                                              # FILIA=/path/to/filia for the end-to-end test
+```
 
 Quick start (Python 3.13 via [uv](https://docs.astral.sh/uv/)):
 
@@ -35,7 +55,7 @@ so **estimates**, to be confirmed by the release gates in `docs/PLAN.md`):
 | Area | Static rules alone | Most probable added effect of the models | Cost |
 |---|---|---|---|
 | **File names** (M1, M2) | Catch every known trick they were written for; miss variants they don't match exactly and new families entirely | **Variants of known tricks:** ≈ 95–99% caught (measured 99.97% at 0.1% FPR on known families). **New, unseen families:** ≈ 20–45% caught (measured 18% with n-grams, 45% with mechanism features; target ≥ 60% with both combined). | ≤ 1 s per 100k names; ≤ 10 false alarms per 100k files (release gate) |
-| **Media structure** (M3) – appended payloads, polyglots, malformed containers | Catch known markers (data after end marker, executable headers, size lies) | Mainly **variants and combinations** the rules don't spell out: measured 97.8% recall at 0.1% FPR on synthetic JPEG/PNG. Small gain where rules are already precise. | ≈ 10–50 µs per file, ≤ 5% scan time |
+| **Media structure** (M3) – appended payloads, polyglots, malformed containers | Catch known markers (data after end marker, executable headers, size lies) | Mainly **variants and combinations** the rules don't spell out: measured 97.8% recall at 0.1% FPR on synthetic JPEG/PNG with hand-made features (to be re-measured on FILia's features with `train/m3_structure.py`: leave-one-family-out at 1e-4 against the rules). Small gain where rules are already precise. | ≈ 10–50 µs per file, ≤ 5% scan time |
 | **Text in metadata** (M4) – scripts, shell commands, webshells in EXIF/ID3/XMP | Catch literal patterns (`<?php`, `<script`, `powershell -enc`, …) | **Obfuscated variants** of those payloads. Structure features alone found only 6% of an unseen text family, so this needs the n-gram model; expect similar to names (≈ 20–45% on new families). | ≈ 5–20 µs per file with metadata |
 | **LSB steganography** (M5) in PNG/BMP/WAV/FLAC | Tool signatures and the WS/SPA estimators | **Content-level LSB detection:** ≈ 95–97% accuracy at 0.4 bits per pixel, 83–86% at 0.1 bpp on unseen covers | ≈ 1–2 ms per tile; opt-in or flagged files only |
 | **JPEG steganography** (M6) – J-UNIWARD, UERD, nsF5 | Only tool fingerprints (steghide, OutGuess, F5 signatures) | **Adaptive JPEG stego the rules cannot see at all:** AUC ≈ 0.76–0.94 on similar photos, but only ≈ 0.50–0.70 on photos from other cameras, with many false alarms. **Small practical gain**, so opt-in only (`--deep`) for files the user picks. | ≈ 0.1–1 s per photo on 4 cores (see the CPU test plan); +16 MB model file |
