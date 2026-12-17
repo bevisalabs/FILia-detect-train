@@ -429,7 +429,7 @@ decide the bets; run them on a machine with KVM (for the sandbox's VM per run), 
 corpus (and once the sandbox image); FILia itself never fetches anything at scan time. The
 corpus, results and features stay outside the repository and are never committed. Run Python
 with `-I`; corpus files are untrusted data. Write the results into §5 (new subsection per run,
-labelled with corpus size and FILia commit) and into TESTING.md part D.
+labelled with corpus size and FILia commit) and into FILia TESTING.md part KD.
 
 Setup (repos side by side; `$C` corpus, `$R` results, both outside the repositories):
 
