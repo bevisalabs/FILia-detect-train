@@ -26,7 +26,7 @@ uv run python -I -m train.m6_jpeg_stego --data /tmp/fdt/datasets/smoke \
 ## Expected effect compared with the static rules alone
 
 FILia's deterministic rules stay the primary detector and always give the explanation. The
-models only add a low-severity "unusual, not explained by a rule" finding and never change the
+models are optional add-ons and only add a low-severity "unusual, not explained by a rule" finding and never change the
 exit code. Their most probable effect, based on the measurements in `research/` (synthetic data,
 so **estimates**, to be confirmed by the release gates in `docs/PLAN.md`):
 
@@ -46,5 +46,12 @@ a little on top of already strong rules. For steganography they open a category 
 barely cover, but with weaker reliability, so it stays opt-in. Rules remain the only source of
 High/Critical findings.
 
-FILia stays offline: it never downloads rules or models at runtime. It builds with a pinned copy
-of the rules from this repository.
+## Hard requirements
+
+- **Offline is mandatory.** FILia never downloads rules or models at runtime and never sends data
+  anywhere. It builds with a pinned copy of the rules and (optionally) the models from this
+  repository. Network access is only needed here, for training.
+- **Everything works without the models.** The rules are the full product; every model is an
+  optional add-on and ships only if the evaluation shows a real benefit over the rules alone.
+- **A local LLM is an optional extra, still to be evaluated.** If it ever ships, it runs locally,
+  is off by default, and nothing depends on it (see "Optional: local LLM" in `docs/PLAN.md`).

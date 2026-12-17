@@ -12,6 +12,25 @@ detector and always give the explanation. The models add:
 1. tolerance for variants of known tricks that no rule matches exactly, and
 2. a low-severity finding "unusual, not explained by a rule" for possibly new tricks.
 
+## Hard requirements (Matthias, 2026-12-17)
+
+1. **Offline, always.** FILia never opens a network connection to scan, score or explain: no
+   cloud APIs, no telemetry, no downloading of rules, models or weights at runtime. Models are
+   either compiled in (pinned SHA-256) or separate files the user places on disk. Network access
+   happens only here, at training time (data collection, AWS), never in FILia.
+2. **Everything works without the models.** The deterministic rules are the complete product.
+   Every model in this plan (M1–M6) is an **optional add-on** behind a switch or cargo feature,
+   and a scan without any model gives full rule coverage, explanations and exit codes.
+3. **An add-on ships only if it proves a benefit.** Each one is evaluated against the rules alone
+   (release gates below and [`CPU-INFERENCE-TEST-PLAN.md`](CPU-INFERENCE-TEST-PLAN.md)): it must
+   find things the rules miss, at an acceptable false-alarm rate and CPU cost. If it doesn't,
+   it is not shipped.
+4. **A local LLM is optional too, and still to be evaluated.** It may become an opt-in extra
+   (for example a "second opinion" or explanation for a short list of flagged files, with a
+   model file the user supplies and runs locally). It must stay offline, off by default, and
+   nothing may depend on it. Whether it is worth having is decided by an evaluation (see
+   "Optional: local LLM" below), not assumed.
+
 Scope decision (Matthias, 2026-12-17): **we train on any information we can get**. The models are
 not sold and the data is not monetised; the aim is a good, reliable model.
 
@@ -46,7 +65,8 @@ Most of this plan is about closing that gap.
 
 Not planned: AI-generated media detection (best detectors reach ~75% and drop to 18–30% on new
 generators), unsupervised Isolation Forest on structure (2% recall at 1% false alarms in tests),
-LLMs as detectors (1–5 names per second on CPU).
+LLMs as the *primary* detector (1–5 names per second on CPU); an optional local LLM add-on is
+evaluated separately, see below.
 
 ## Data
 
@@ -159,6 +179,29 @@ M1–M5 need no GPU. They run on a laptop CPU, or on the GPU instance after M6
 (`FDT_EXTRA_MODELS`). All models must run efficiently on a normal CPU inside FILia; the test plan
 for speed optimisations and their effect on detection quality is
 [`CPU-INFERENCE-TEST-PLAN.md`](CPU-INFERENCE-TEST-PLAN.md).
+
+## Optional: local LLM (to be evaluated)
+
+Status: idea, not committed. Research: `research/filename-tricks/5-local-model.md`.
+
+- **Role:** opt-in "second opinion" and plain-language explanation for the top N findings that
+  rules or models already flagged (N ≤ 200), e.g. `filia explain --llm <model.gguf> <path>`.
+  Never screens a whole scan (too slow: ≈ 1–5 names per second on 4 cores) and never decides
+  severity or exit codes.
+- **Offline:** runs locally (llama.cpp or a pure-Rust runtime behind a cargo feature that is off
+  by default); the user supplies the model file; no network access. Permissive models only
+  (Apache-2.0/MIT, e.g. Qwen or Granite), nothing FILia depends on.
+- **Evaluation before any decision**, on the same held-out sets as the other models:
+  1. Does it flag true attacks that rules + models missed (recall gain on left-out and
+     time-split families)?
+  2. Does it reduce false alarms when used as a second opinion (share of benign flagged files
+     it correctly clears)?
+  3. Are its explanations correct (manual review of ≥ 200 explanations; a confidently wrong
+     explanation counts as a failure)?
+  4. Is it deterministic enough (same answer across 5 runs and across OSes with fixed seed)?
+  5. Cost: seconds per file, RAM, model size.
+- **Ship as an optional add-on only if** it improves 1 or 2 measurably and passes 3 and 4.
+  Otherwise drop it; FILia loses nothing.
 
 ## Privacy
 
