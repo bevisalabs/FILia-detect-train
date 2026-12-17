@@ -29,7 +29,7 @@ import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-# Licences whose outputs may be used for the default (shipped, MIT/Apache) build.
+# Licences whose outputs may be used for the default (shipped) build.
 # See docs/PLAN.md "Open decisions" and research/media-content/1-model-training.md §4.
 PERMISSIVE_LICENCES = frozenset(
     {"CC0-1.0", "PD", "CC-BY-2.0", "CC-BY-3.0", "CC-BY-4.0", "MIT", "Apache-2.0", "OWN"}

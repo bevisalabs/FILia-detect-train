@@ -5,7 +5,7 @@ description = "Data preparation and model training for FILia's optional detectio
 readme = "README.md"
 # Python 3.13: every dependency below ships 3.13 (or abi3) wheels as of 2026-12-17.
 requires-python = ">=3.13,<3.14"
-license = "MIT OR Apache-2.0"
+license = "AGPL-3.0-or-later"
 # Core: what every stage imports (shard format, manifests, DCT maths).
 dependencies = [
     "numpy==2.5.5",

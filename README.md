@@ -3,6 +3,9 @@
 Detection rules and model training for [FILia](https://github.com/mrwiora/FILia)'s offline
 analysis of suspicious file names and media content.
 
+- `docs/ARCHITECTURE.md` – binding rules, pipeline and key decisions
+- `TESTING.md` – every test, with commands and expected results (evaluation corpus, AWS benchmark)
+- `AGENTS.md` – guidance for AI agents
 - `docs/PLAN.md` – training plan for the optional CPU-only models
 - `docs/AWS-TRAINING.md` – runbook for training on AWS (Spot GPU in eu-north-1), instance choice and costs
 - `docs/AGENT-TRAINING-INSTRUCTIONS.md` – step-by-step instructions for an LLM agent that runs the whole AWS training on its own (budget, safety rules, report format, required permissions)
@@ -61,3 +64,7 @@ High/Critical findings.
   models" in `docs/PLAN.md`).
 - **A local LLM is an optional extra, still to be evaluated.** If it ever ships, it runs locally,
   is off by default, and nothing depends on it (see "Optional: local LLM" in `docs/PLAN.md`).
+
+## License
+
+AGPL-3.0-or-later ([LICENSE](LICENSE)): the GNU Affero General Public License, version 3 or (at your option) any later version. The project owner plans to offer FILia under other terms as well (dual licensing, for example for a hosted media-analysis service); contributions are therefore accepted only under the [contributor licence agreement](CLA.md) (draft, pending legal review).
