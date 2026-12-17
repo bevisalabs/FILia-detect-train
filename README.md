@@ -3,13 +3,11 @@
 Detection rules and model training for [FILia](https://github.com/mrwiora/FILia)'s offline
 analysis of suspicious file names and media content.
 
-- `docs/ARCHITECTURE.md` – binding rules, pipeline and key decisions
-- `TESTING.md` – every test, with commands and expected results (evaluation corpus, AWS benchmark)
 - `AGENTS.md` – guidance for AI agents
 - `docs/PLAN.md` – training plan for the optional CPU-only models
 - `docs/AWS-TRAINING.md` – runbook for training on AWS (Spot GPU in eu-north-1), instance choice and costs
 - `docs/AGENT-TRAINING-INSTRUCTIONS.md` – step-by-step instructions for an LLM agent that runs the whole AWS training on its own (budget, safety rules, report format, required permissions)
-- `docs/CPU-INFERENCE-TEST-PLAN.md` – how CPU speed optimisations and detection quality are tested
+- `docs/CPU-INFERENCE-TEST-PLAN.md` – the procedure for CPU speed optimisations and detection quality (run as FILia TESTING.md part KE)
 - `research/` – research reports the rules and plan are based on
 - `data/` – data manifests (url, sha256, licence); the data itself is never in git
 - `prep/` – CPU stage: download + verify, cover tiles, stego embedding, training shards
@@ -70,20 +68,14 @@ a little on top of already strong rules. For steganography they open a category 
 barely cover, but with weaker reliability, so it stays opt-in. Rules remain the only source of
 High/Critical findings.
 
-## Hard requirements
+## Rules, tests and open points
 
-- **Offline is mandatory.** FILia never downloads rules or models at runtime and never sends data
-  anywhere. It builds with a pinned copy of the rules and (optionally) the models from this
-  repository. Network access is only needed here, for training.
-- **Everything works without the models.** The rules are the full product; every model is an
-  optional add-on and ships only if the evaluation shows a real benefit over the rules alone.
-- **We never redistribute other projects' models or datasets.** The user fetches them with a
-  bundle command on an online machine (`filia models bundle`, from the original source, after
-  accepting each licence) and installs the bundle on the offline scanner (`filia models install`).
-  We ship only our own models and a manifest of URLs and SHA-256 hashes (see "Third-party
-  models" in `docs/PLAN.md`).
-- **A local LLM is an optional extra, still to be evaluated.** If it ever ships, it runs locally,
-  is off by default, and nothing depends on it (see "Optional: local LLM" in `docs/PLAN.md`).
+FILia is the main project. The binding rules (offline at runtime, models optional and evaluated
+against the rules first, no redistribution of third-party models or data), the decisions, the
+test plan and the open points of this repository are kept there:
+[ARCHITECTURE.md](https://github.com/mrwiora/FILia/blob/dev/docs/ARCHITECTURE.md) sections 0
+and 16, [TESTING.md](https://github.com/mrwiora/FILia/blob/dev/TESTING.md) part K,
+[ROADMAP.md](https://github.com/mrwiora/FILia/blob/dev/docs/ROADMAP.md).
 
 ## License
 

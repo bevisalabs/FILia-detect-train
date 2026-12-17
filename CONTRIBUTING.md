@@ -8,4 +8,4 @@ the end of CLA.md). The agreement is a draft that still needs legal review; unti
 contributions are not merged.
 
 Before a pull request: read [AGENTS.md](AGENTS.md) (rules that also apply to people), run the
-checks in [TESTING.md](TESTING.md) parts A and B, and never commit data, models or credentials.
+checks in FILia's [TESTING.md](https://github.com/mrwiora/FILia/blob/dev/TESTING.md) part K (KA and KB), and never commit data, models or credentials.

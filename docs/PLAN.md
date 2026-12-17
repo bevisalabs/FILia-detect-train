@@ -2,25 +2,11 @@
 
 Status: draft, revised 2026-12-17. Owner: Matthias.
 
-## Decisions (17 Dec 2026)
-
-- Reuse existing open-source offline projects instead of duplicating them; FILia builds only
-  the glue, explanations, rules and models.
-- No size limit: features come from a structure-guided walk through the whole file; only time
-  and memory are guarded.
-- Compressed formats are in scope: unpacked streams are inspected again, entropy-coded image and
-  video data is checked at bitstream level, with a dedicated model (M7) and, as a last resort,
-  the sandbox (FILia stage 5), whose observations are features too.
-- The tree model is the core of the ML work.
-- Offline only, open source only, models optional.
-- Audio is deferred: M5's audio part and audio training data wait until FILia supports audio.
-- Scope is malicious media files. PDF is included, focused on active content (JavaScript,
-  launch and submit actions, embedded files), which a normal PDF never has. Office and other
-  document formats are out of scope.
-- ClamAV is a possible optional engine for the future, not part of this plan.
-- Containers (archives, compressed files) always get their own warning for separate
-  investigation; the media inside is still checked. For training, the container warning is a
-  rule, not a model target.
+FILia is the main project: the binding rules, decisions, test plan, open points and roadmap for
+this repository are kept in FILia ([ARCHITECTURE.md](https://github.com/mrwiora/FILia/blob/dev/docs/ARCHITECTURE.md)
+sections 0 and 16, [TESTING.md](https://github.com/mrwiora/FILia/blob/dev/TESTING.md) part K,
+[ROADMAP.md](https://github.com/mrwiora/FILia/blob/dev/docs/ROADMAP.md)). This file keeps the
+training plan itself: goal, release gates, model line-up, data, pipeline and the bundle design.
 
 ## Goal
 
@@ -32,28 +18,10 @@ detector and always give the explanation. The models add:
 1. tolerance for variants of known tricks that no rule matches exactly, and
 2. a low-severity finding "unusual, not explained by a rule" for possibly new tricks.
 
-## Hard requirements (Matthias, 2026-12-17)
+## Hard requirements
 
-1. **Offline, always.** FILia never opens a network connection to scan, score or explain: no
-   cloud APIs, no telemetry, no downloading of rules, models or weights at runtime. Models are
-   either compiled in (pinned SHA-256) or separate files the user places on disk. Network access
-   happens only here, at training time (data collection, AWS), never in FILia.
-2. **Everything works without the models.** The deterministic rules are the complete product.
-   Every model in this plan (M1–M6) is an **optional add-on** behind a switch or cargo feature,
-   and a scan without any model gives full rule coverage, explanations and exit codes.
-3. **An add-on ships only if it proves a benefit.** Each one is evaluated against the rules alone
-   (release gates below and [`CPU-INFERENCE-TEST-PLAN.md`](CPU-INFERENCE-TEST-PLAN.md)): it must
-   find things the rules miss, at an acceptable false-alarm rate and CPU cost. If it doesn't,
-   it is not shipped.
-4. **A local LLM is optional too, and still to be evaluated.** It may become an opt-in extra
-   (for example a "second opinion" or explanation for a short list of flagged files, with a
-   model file the user supplies and runs locally). It must stay offline, off by default, and
-   nothing may depend on it. Whether it is worth having is decided by an evaluation (see
-   "Optional: local LLM" below), not assumed.
-5. **We never redistribute third-party models or datasets.** Anything we did not create
-   ourselves (pretrained weights, LLMs, other projects' detectors, datasets) is fetched by the
-   **user**, with a bundle command they run themselves, from the original source and under the
-   original licence. See "Third-party models: the user's bundle command" below.
+See FILia ARCHITECTURE.md section 0 (offline at runtime, models optional and evaluated before
+adoption, no redistribution of third-party models or data, optional local LLM).
 
 Scope decision (Matthias, 2026-12-17): **we train on any information we can get**. The models are
 not sold and the data is not monetised; the aim is a good, reliable model.
@@ -97,7 +65,7 @@ evaluated separately, see below.
 ## Data
 
 Because we train on everything we can get, the training set uses every source below. Licence
-notes still matter for **how the weights are published** (see "Open decisions").
+notes still matter for **how the weights are published** (see "Weights licence" in FILia's ROADMAP.md).
 
 ### Clean data (negatives)
 
@@ -352,38 +320,9 @@ corpus/       evaluation corpus sources (sources.toml) and fetcher; writes <corp
 export/       converters to FILIAML and ONNX, test vectors
 ```
 
-## Milestones
+## Milestones and open decisions
 
-1. **M0 – foundations:** repo layout, data manifests for the first sources, name generator for the
-   catalogue's families, `filia features` for names.
-2. **M1 – names:** n-gram + feature model, leave-one-family-out and time-split reports, export to
-   FILia, release gate check. Folder-anomaly score (M2) alongside.
-3. **M2 – structure:** FILia's bounded media walkers and `filia features` for structure; payload,
-   polyglot and metadata generators; M3 + M4; false-alarm run on VISION and real libraries.
-4. **M3 – compressed segments (M7)** with FILia's bitstream walkers; **sandbox verdicts (M8)**
-   once FILia's Linux sandbox runs; **LSB stego (M5)** for lossless images, opt-in.
-5. **M4 – JPEG stego CNN (M6)**, opt-in, separate model file; needs a DCT-coefficient JPEG reader in
-   safe Rust (1–2 weeks).
-6. **Continuous:** monthly new-attack feed, adversarial rounds, retraining.
-
-## Open decisions
-
-- **Licence of the published weights.** Training on everything is our decision. But weights
-  trained on NC, ND or no-licence data (ALASKA2, BOSSbase, IStego100K, corkami, some FMA tracks)
-  can't safely go out under MIT/Apache inside FILia: an NC licence would also restrict FILia's
-  commercial users, and whether weights are "derivatives" under ND is legally unclear.
-  Recommended: publish two builds of each model:
-  - a **default build** trained only on permissively licensed data plus generated data, bundled
-    with FILia;
-  - a **full build** trained on everything. We do **not** publish these weights: users who want
-    it run this repo's scripts themselves on data they download (see "Third-party models: the
-    user's bundle command").
-  - Compare their metrics; if the full build is clearly better, decide then.
-- **Kaggle ALASKA2 rules** were not readable during research; check before use.
-- **Malware sources:** MalwareBazaar terms are fine for research; VirusShare and VirusTotal need
-  an access request.
-- **Where the data lives** (local disk vs a bucket) and who runs the GPU jobs. Proposal: one S3
-  bucket in the training region, see `docs/AWS-TRAINING.md`.
+Kept in FILia's [ROADMAP.md](https://github.com/mrwiora/FILia/blob/dev/docs/ROADMAP.md).
 
 ## Sources
 
