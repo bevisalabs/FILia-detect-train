@@ -57,6 +57,7 @@ data/*.toml manifests (URL, SHA-256, licence)      generators (names, payloads, 
 | ClamAV | Possible optional external engine later, measured in the same evaluation matrix; not part of this plan |
 | Local LLM | Optional, off by default, to be evaluated; never the primary detector |
 | Compute | CPU models on any machine; M6 on AWS Spot GPU in eu-north-1 under a fixed budget (AGENT-TRAINING-INSTRUCTIONS.md) |
+| Licence | AGPL-3.0-or-later for the code, like FILia (17 Dec 2026), so the owner can dual-license later and offer a hosted service; contributions only under [CLA.md](../CLA.md). The licence of trained weights is decided per build (next row) |
 | Licences of weights | A default build on permissive and generated data may ship with FILia; a "full build" on NC/ND data is never published by us, users can train it themselves |
 
 ## 4. Status
