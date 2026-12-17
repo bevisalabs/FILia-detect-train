@@ -30,6 +30,7 @@ def test_mapper():
     assert m.component("FN-110") == "names"
     assert m.component("FM-080") == "yara"
     assert m.component("ML-001") == "tree-model"
+    assert m.component("FM-104") == "sandbox" and m.category("FM-104") == "sandbox/sandbox"
     assert m.category("FN-075") == "names/platform"
     assert m.category("XX-1") == "other/XX"
 

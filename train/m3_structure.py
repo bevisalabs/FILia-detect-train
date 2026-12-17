@@ -39,6 +39,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import sys
 import time
 import zlib
@@ -117,13 +118,32 @@ def load_rows(args) -> list[dict]:
     return rows
 
 
+_SIGNAL_COL = re.compile(r"(inner\.)?signal\.[\w:-]+\Z")
+
+
 def check_rows(rows: list[dict]) -> dict:
     if not rows:
         raise SystemExit("no rows")
     schemas = {r.get("feature_schema") for r in rows}
     versions = {r.get("filia_version") for r in rows}
     if len(schemas) != 1:
-        raise SystemExit(f"rows come from {len(schemas)} different feature schemas: re-extract")
+        # FILia 0.2.0 (96d1c96) emits a signal column only for signals outside its vocabulary
+        # when they fire (e.g. "signal.trailing:padding"), so the column set varies per file.
+        # A signal column is a count: missing means 0. Anything else still needs a re-extract.
+        union = set().union(*(r["features"] for r in rows))
+        common = set.intersection(*(set(r["features"]) for r in rows))
+        extra = union - common
+        if not extra or not all(_SIGNAL_COL.match(c) for c in extra):
+            raise SystemExit(f"rows come from {len(schemas)} different feature schemas: re-extract")
+        print(f"warning: {len(schemas)} feature schemas differ only in signal counts "
+              f"{sorted(extra)}; missing ones are set to 0", file=sys.stderr)
+        for r in rows:
+            for c in extra:
+                r["features"].setdefault(c, 0.0)
+        from features.filia_features import schema_hash
+
+        return {"feature_schema": schema_hash(union), "filia_versions": sorted(map(str, versions)),
+                "filled_signal_columns": sorted(extra)}
     return {"feature_schema": schemas.pop(), "filia_versions": sorted(map(str, versions))}
 
 

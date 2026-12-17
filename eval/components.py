@@ -16,10 +16,12 @@ pdf            media/pdf                                   2 PDF keyword scan + 
 text-rules     media/code, media/filenames                 3 regular expressions on text regions
 names          names/* (FN-…)                              3 file name rules
 yara           media/yara (FM-080)                         3 user-installed YARA rule sets
-tree-model     ids starting with ML- / FM-1xx (future)     4 tree model
+tree-model     ids starting with ML- (future)              4 tree model
 stego          extra engine results only (optional)        4 steganography model (in the model
                                                            bundle, off by default in scans: slow)
-sandbox        extra engine results only                   5 sandbox
+sandbox        FM-100…119 (FILia's sandbox add-on, rule    5 sandbox
+               set filia-sandbox, FILia docs/SANDBOX.md),
+               or extra engine results
 =============  ==========================================  =====================================
 
 Optional components (``OPTIONAL_COMPONENTS``) are not part of a default scan; the matrix lists
@@ -111,8 +113,10 @@ class Mapper:
         if not m:
             return f"other/{rule}"
         prefix, num = m.group(1), int(m.group(2))
-        if prefix == "ML" or (prefix == "FM" and 100 <= num < 200):
+        if prefix == "ML":
             return "model/tree"
+        if prefix == "FM" and 100 <= num <= 119:
+            return "sandbox/sandbox"
         for rset, cat, p, lo, hi in self.ranges:
             if p == prefix and lo <= num <= hi:
                 return f"{rset}/{cat}"
@@ -124,4 +128,6 @@ class Mapper:
             return "names"
         if cat == "model/tree":
             return "tree-model"
+        if cat == "sandbox/sandbox":
+            return "sandbox"
         return COMPONENT_OF_CATEGORY.get(cat, cat)

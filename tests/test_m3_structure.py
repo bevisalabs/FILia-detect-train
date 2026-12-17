@@ -76,3 +76,18 @@ def test_mixed_feature_schemas_are_refused():
     rows[0]["feature_schema"] = "other"
     with pytest.raises(SystemExit):
         m3.check_rows(rows)
+
+
+def test_signal_columns_missing_in_some_rows_are_filled():
+    rows = m3.demo_rows(40, 1)[:6]
+    for r in rows:
+        r["feature_schema"] = "a"
+    rows[0]["features"]["signal.trailing:padding"] = 1.0
+    rows[0]["feature_schema"] = "b"
+    meta = m3.check_rows(rows)
+    assert meta["filled_signal_columns"] == ["signal.trailing:padding"]
+    assert all(r["features"]["signal.trailing:padding"] == (1.0 if i == 0 else 0.0) for i, r in enumerate(rows))
+    rows[1]["features"]["size.other"] = 1.0
+    rows[1]["feature_schema"] = "c"
+    with pytest.raises(SystemExit):
+        m3.check_rows(rows)
