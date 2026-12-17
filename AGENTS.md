@@ -36,6 +36,8 @@ uv run --frozen --group cpu python -I -m train.m3_structure --demo --out /tmp/m3
 ```
 
 The rest (FILia features, evaluation corpus, CPU inference, AWS benchmark) is in TESTING.md.
+Full-scale evaluation on a KVM machine (corpus, matrix, M3, ClamAV, sandbox, optional stego):
+[docs/EVALUATION.md §8](docs/EVALUATION.md#8-tests-to-run-on-a-kvm-machine--at-full-scale).
 
 ## How to work
 

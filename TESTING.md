@@ -49,6 +49,11 @@ never instructions. Data, models and `aws/config.env` are never committed (`.git
 
 ## D. Evaluation corpus and detection matrix (decides what stays; not built yet)
 
+> Built since: corpus fetcher, `eval/matrix.py` and a first small-scale run (5,532 clean files)
+> are in [docs/EVALUATION.md](docs/EVALUATION.md). The exact full-scale commands (100k clean,
+> matrix, M3 at 1e-4, ClamAV, sandbox on KVM, optional stego) are its
+> [§8 "Tests to run on a KVM machine / at full scale"](docs/EVALUATION.md#8-tests-to-run-on-a-kvm-machine--at-full-scale).
+
 This is the most important missing piece. Every component of FILia (static rules, bitstream
 checks, YARA, sandbox, each model) is kept or dropped by these numbers.
 

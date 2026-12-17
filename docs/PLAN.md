@@ -150,7 +150,7 @@ concept:
 recall at FPR 1e-4, minus the rules-only baseline**, on a CPU.
 
 - Input: a corpus index (`{"path", "sha256", "label", "family", "group", "source", "license"}`
-  per file, `path` relative to the index); features come from `filia features --jsonl` through
+  per file, `path` relative to the index); features come from `filia features --no-config` through
   `features/filia_features.py`, with FILia's version and a hash of the column names per row.
   One row per file: FILia's line of the file itself, which sums up the files inside it.
 - Splits are grouped, never random: each bad family is left out in turn; clean files are split
@@ -163,6 +163,13 @@ recall at FPR 1e-4, minus the rules-only baseline**, on a CPU.
   gives no recall at that rate.
 - The model does not see the rules' result by default (`--rule-features` adds it), so its own
   contribution is measured.
+
+**First result (small scale, not a decision).** Shared corpus of docs/EVALUATION.md, 5,916 files
+(384 bad in 25 families, 5,532 clean), FILia 0.2.0 at 96d1c96 (config-file CLI), release build:
+leave-one-family-out model recall at FPR 1e-3 **2.3%** vs rules alone 60.4%, 0 files only the
+model finds; known families (grouped 5-fold) 15.9%, AUC 0.88. FPR 1e-4 is not measurable with
+5,532 clean files (needs ≥ 10,000). The rules alone are at 3.4% FPR on this clean set. The full
+run (100k clean, 1e-4) is K6 in docs/EVALUATION.md §8; details in §5 there.
 
 ## Recognising new attack vectors
 
@@ -188,7 +195,7 @@ recall at FPR 1e-4, minus the rules-only baseline**, on a CPU.
 ## Pipeline
 
 ```
-gen/ + data manifests ──► filia features --jsonl (the SAME Rust code FILia ships)
+gen/ + data manifests ──► filia features --no-config (the SAME Rust code FILia ships)
                                    │
                                    ▼
                      features.parquet (versioned, hashed)
@@ -202,7 +209,8 @@ gen/ + data manifests ──► filia features --jsonl (the SAME Rust code FILia
 ```
 
 - **No train/serve skew:** features are computed by FILia's own Rust extractor, exposed as a hidden
-  `filia features --jsonl` subcommand. Python never reimplements a feature.
+  `filia features` subcommand (run with `--no-config` and `--set` keys, so a stray `filia.toml`
+  cannot change the features). Python never reimplements a feature.
 - **Data is not stored in git.** The repo holds manifests (URL, SHA-256, licence, label) and
   download scripts. Raw data lives on a local disk or bucket.
 - **Malware handling:** samples stay in password-protected archives, are processed only by the
@@ -337,7 +345,7 @@ data/         manifests only (*.toml: url, sha256, licence, label, family)
 prep/         CPU stage: fetch + verify, cover tiles, stego (conseal), training shards
 aws/          launch scripts for the CPU prep and GPU training instances
 gen/          generators for positive samples (names, media, stego)
-features/     wrapper over `filia features --jsonl`, joined with a corpus index (JSONL)
+features/     wrapper over `filia features --no-config`, joined with a corpus index (JSONL)
 train/        training scripts per model (m1_names.py, m3_structure.py, …)
 eval/         detection matrix on the shared corpus (docs/EVALUATION.md), leave-one-family-out, time-split, false-alarm runs, reports
 corpus/       evaluation corpus sources (sources.toml) and fetcher; writes <corpus>/index.jsonl

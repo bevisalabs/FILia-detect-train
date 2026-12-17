@@ -11,7 +11,8 @@ matrix, and the first small-scale result.
 - `gen/`: seeded, harmless generators for the synthetic bad families
 - `eval/matrix.py`: runs FILia over the index and writes the detection matrix;
   `eval/components.py`: which component a rule id belongs to; `eval/yara_bundle.py`: builds a
-  FILia model bundle with an openly licensed YARA rule set for the YARA bet
+  FILia model bundle with an openly licensed YARA rule set for the YARA bet;
+  `eval/engines.py`: converts ClamAV and FILia sandbox results into extra-engine lines
 - `tests/`: `uv run --group dev pytest` (no network, about a second)
 
 The corpus is **never committed, bundled into FILia or re-hosted**. The user fetches it.
@@ -135,25 +136,46 @@ are kept, partial HTTP downloads resume. `--max-per-source N` gives a quick smal
 Build FILia into its own target folder, then:
 
 ```bash
-uv run python -I -m eval.matrix --filia /home/user/target-eval/release/filia \
+# FILia with the config-file CLI (`filia features --no-config --set …`), release build
+(cd ../FILia && cargo build --release -p filia-cli); F=$PWD/../FILia/target/release/filia
+uv run python -I -m eval.matrix --filia $F \
     --index /home/user/corpus-data/corpus/index.jsonl \
-    --detect <FILia-detect checkout at FILia's pinned commit> \
-    --out /home/user/corpus-data/results/run1
+    --detect ../FILia/detect \
+    --out /home/user/corpus-data/results/run3
 # only the default-enabled sources
 uv run python -I -m eval.matrix … --sources gen-synthetic image-rs-bad openimages-val pypi-archives \
     format-corpus pngsuite libjpeg-turbo-testimages wuffs-testdata image-rs-images --out …/run1-default
 # with an openly licensed YARA rule set (ReversingLabs, MIT)
 uv run python -I -m eval.yara_bundle --filia … --work /home/user/corpus-data/yara
 uv run python -I -m eval.matrix … --models /home/user/corpus-data/yara/bundle-reversinglabs.tar \
-    --models-manifest /home/user/corpus-data/yara/models-eval.toml --out …/run2-yara
+    --models-manifest /home/user/corpus-data/yara/models-eval.toml --out …/run3-yara
+# any other FILia setting (TOML value), e.g. content checks for every file, not only media
+uv run python -I -m eval.matrix … --set 'inspect.scope="all"' --out …/run3-scope-all
 ```
 
-It runs `filia features --jsonl --open-archives --time-limit 120` in `--jobs` processes
-(default: number of CPUs) on batches of files (large files first), retries a failed batch file
-by file so one crash costs one file, and appends results to `<out>/filia-results.jsonl`, so an
-interrupted run continues (changed files are inspected again; another FILia or other arguments
-need a new `--out`). Output: `matrix.json`, `matrix.md`, `files.jsonl` (per file: label,
-family, rules, components).
+It runs `filia features --no-config --set inspect.open_archives=true --set inspect.time_limit=120`
+in `--jobs` processes (default: number of CPUs) on batches of files (large files first).
+`--no-config` is always passed, so a `filia.toml` in the working folder cannot change the
+results; the harness options map to FILia's configuration keys (`--rules` → `inspect.rules`,
+`--models`/`--models-manifest` → `inspect.models`/`inspect.models_manifest`,
+`--no-open-archives` → `inspect.open_archives=false`, `--time-limit` → `inspect.time_limit`), and
+`--set KEY=VALUE` passes any other key. Rule severities come from
+`filia rules list --no-config --set …` (same settings); the `severity` of every `features` line
+is kept per file and checked against them (`severity_mismatches` in `matrix.json`, expected 0).
+A failed batch is retried file by file so one crash costs one file, and results are appended to
+`<out>/filia-results.jsonl`, so an interrupted run continues (changed files are inspected again).
+`<out>/run-args.json` stamps the binary (path, size, modification time, `--version`) and the
+arguments; a rebuilt FILia or other settings need a new `--out`. Output: `matrix.json`,
+`matrix.md`, `files.jsonl` (per file: label, family, rules, components).
+
+**Optional components: steganography.** The owner decided (17 December) that steganography
+detection stays in scope: the stego model (M6, `train/m6_jpeg_stego.py`) is part of the model
+bundle, but it is **optional and off by default in scans**, because it is slow. The matrix
+treats it the same way: it is not one of the default components, and it is evaluated only when
+enabled for a run — today with `--engine stego=stego-results.jsonl` (the model's verdicts run
+outside FILia, one line per finding as below; component `stego`, stage `4-model (optional)`),
+and once FILia runs the model itself, with the `--set` key that enables it. A stego run should
+report its time per file next to its detections, since speed is why it is off by default.
 
 **Extra engines** (ClamAV, the sandbox, a model run outside FILia) enter the same matrix with
 `--engine NAME=results.jsonl`, one line per finding or per "inspected" mark:
@@ -165,8 +187,9 @@ family, rules, components).
 {"path": "…", "inspected": false, "why": "timeout"}
 ```
 
-For ClamAV, `clamscan --no-summary -r <corpus>` output converts line by line
-(`<path>: <sig> FOUND` → a finding, `<path>: OK` → inspected). The engine becomes a column
+`eval/engines.py` converts ClamAV's `clamscan` output (`<path>: <sig> FOUND` → a finding,
+`<path>: OK` → inspected) and the sandbox findings (FM-100…119) of a `filia scan` JSON result
+after `filia sandbox run` (commands in §8). The engine becomes a column
 like FILia's components, with its own unique detections and false alarms.
 
 ## 4. Reading the numbers
@@ -200,12 +223,33 @@ like FILia's components, with its own unique detections and false alarms.
 
 ## 5. First result (small scale)
 
-**Clean set: 5,532 files** (4,021 from default-enabled sources) — far below the 100,000 of
-the spec, so every false-alarm rate below has a wide interval. Bad set: 384 files (251 from
-default-enabled sources). FILia 0.1.5, `origin/inspection-stages` at 0592d0d with
-FILia-detect c349d6f (filia-media 2026.12.3, filia-names 2026.12.1), `--open-archives
---time-limit 120`, medium and above. 5,916 files took 32 s on 4 cores (73 s with the YARA set).
+**Small scale only: 5,916 files, of which 5,532 clean** (4,021 from default-enabled sources) —
+far below the 100,000 of the spec, so every false-alarm rate below has a wide interval. Bad set:
+384 files (251 from default-enabled sources). Medium and above.
+
+Two runs, same corpus index, same numbers:
+
+- **run3 (current)**: FILia 0.2.0, branch `claude/project-thread-ji0w1j` at **96d1c96** (the
+  config-file CLI), release build, FILia-detect c349d6f (filia-media 2026.12.3, filia-names
+  2026.12.1); `filia features --no-config --set inspect.open_archives=true --set
+  inspect.time_limit=120`. 5,916 files in 50 s on 4 cores. Every file got the same rules as in
+  run1 (0 files differ), and the `severity` of every `features` line agrees with
+  `filia rules list` (0 mismatches).
+- run1: FILia 0.1.5, `origin/inspection-stages` at 0592d0d, same FILia-detect,
+  `--open-archives --time-limit 120`; 32 s (73 s with the YARA set).
+
 Not inspected: 0 files (no crash, no timeout); FM-024: 0; FM-066: 1 bad, 2 clean.
+
+**What a default scan reports (content scope "media").** `filia features` checks the content of
+every file, so the matrix measures FILia as with `inspect.scope = "all"`. For comparison,
+`filia inspect --no-config --set inspect.open_archives=true --json` over the same folder (default
+scope "media": photos, videos, PDFs and archives recognised by extension *or* content, other
+files by name only) detects **231 of 384 bad files and 185 of 5,532 clean files** (features:
+232 and 189). The difference is 4 GovDocs1 PostScript files (FM-040, clean) and one RIFF crash
+reproducer (`mei-fuzz`, FM-020/FM-023), checked by name only under the media scope. The
+PyPI false alarms stay: archives are in scope and their members are checked by content.
+Coverage per `inspect` (`coverage.level`): 98 indexed files only partly checked (85 clean,
+13 bad), no file not inspected.
 
 ### All fetched sources (5,916 files: 384 bad, 5,532 clean)
 
@@ -286,8 +330,32 @@ run (not installed here); its results enter through `--engine clamav=…`.
 `--engine sandbox=…`; the 46 crash reproducers and 33 collision polyglots no component detects
 are the first place to look for unique sandbox detections.
 
-**Tree model vs rules.** Handled separately; it trains on this index with grouped splits and
-its findings will appear as component `tree-model` (rule ids `ML-*`).
+**Tree model vs rules (M3).** `train.m3_structure` on the same index and FILia build (run3),
+features from `filia features --no-config --set inspect.open_archives=true`, LightGBM, 200 trees,
+clean files in 5 folds by group (2,884 clean groups), each of the 25 bad families left out in
+turn:
+
+| Split | Model recall at FPR 1e-3 | Rules recall (≥ medium) | Files only the model finds | AUC |
+|---|---:|---:|---:|---:|
+| leave-one-family-out (all 384 bad files) | **2.3%** | 60.4% | 0 | 0.71–1.00 per family |
+| known families (grouped 5-fold) | 15.9% | 60.4% | 3 | 0.88 |
+
+FPR 1e-4 is **not measurable** here (5,532 clean files; it needs ≥ 10,000): the script reports no
+recall at 1e-4 (at zero observed false alarms the model finds 0.3% of the left-out families).
+The rules themselves are at 3.4% FPR on these clean files (189 of 5,532), so "rules or model
+within the same budget" is undefined at 1e-3. Reading: on unseen families the tree model ranks
+bad files well (AUC ≥ 0.95 for 13 of 25 families) but cannot reach a usable false-alarm rate, and it
+finds no file the rules miss. This says nothing yet about 1e-4 at full scale; it is the run the
+KVM machine repeats on the 100k clean set (§8). Its findings will appear as component
+`tree-model` (rule ids `ML-*`) once FILia runs it.
+
+Note: 7 files (e.g. `mei-camera/jpg/LG G3.jpg`) carry an extra column
+`signal.trailing:padding` that FILia emits only when it fires (the signal is missing from
+FILia's `vocab::SIGNALS`; a debug build panics on it). `train.m3_structure` fills such signal
+counts with 0 and records them as `filled_signal_columns`.
+
+**Steganography (optional).** Not run: the stego model is optional and off by default in scans
+(§3, "Optional components"); its results enter with `--engine stego=…` when evaluated.
 
 ### What the first run shows beyond the bets
 
@@ -309,25 +377,40 @@ its findings will appear as component `tree-model` (rule ids `ML-*`).
 
 ## 6. Gaps in FILia's output found on the way
 
-FILia was not changed; these are what a harness has to work around.
+FILia was not changed by this work; these are what a harness has to work around. Status as of
+FILia 96d1c96 (config-file CLI):
 
-1. **`filia features` has rule ids but no severity, detail or offset**; severities come from
-   `filia rules`, which is text only (no JSON). `filia inspect` has no JSON output at all;
-   `filia scan --inspect -o x.json` has JSON findings with severity but also runs the duplicate
-   finder and inspects content only by extension.
-2. **No component, category or stage in any output.** The harness maps rule ids to categories
-   with FILia-detect's id ranges; a `category` (and `stage`) field per finding would remove
-   that coupling.
-3. **All YARA rule sets collapse into FM-080.** Which rule set and rule matched is only in the
-   detail text, which `features` does not print, so per-rule-set value cannot be measured.
-4. **`features` checks the content of every file**, while `scan`/`inspect` check content only
-   for photo, video, PDF and archive extensions (unless `--all-files`). The matrix therefore
-   measures FILia as with `--all-files`; there is no "inspected: yes/no" or scope field.
-5. **No per-file "inspected" status** beyond a missing line: a file whose content type is not
-   identified (190 here) is indistinguishable from one that was fully checked and clean.
-6. **Single-threaded `features`**: the harness runs several processes; fine for 4 cores.
-7. Archives are opened only with `--open-archives` (off by default in FILia); the matrix uses
-   it, so container results describe the opt-in configuration.
+1. **Severity per line — fixed.** Every `filia features` line has `severity` (highest severity
+   of the rules that fired on it); the matrix checks it against `filia rules list` (0
+   mismatches). `filia inspect --json` now exists (one line per file with findings: rule,
+   severity, title, detail, offset). **Still open:** `features` has no detail or offset per
+   finding, and `filia rules list` is text only (no JSON), so per-rule severities are parsed
+   from text.
+2. **No component, category or stage in any output — open.** The harness still maps rule ids to
+   categories with FILia-detect's id ranges. (`inspect --json` lists the *stages that ran* per
+   file in `coverage.stages`, not the stage of a finding.)
+3. **All YARA rule sets collapse into FM-080 — open** for `features` (no detail text); in
+   `inspect --json` the matching rule set is only in the free-text `detail`.
+4. **Content scope — fixed in `inspect`/`scan`, open in `features`.** `inspect.scope = "media"`
+   (default) now recognises photos, videos, PDFs and archives by content as well as by
+   extension. `filia features` ignores `inspect.scope` and checks the content of every file, so
+   the matrix measures FILia as with `scope = "all"`; §5 compares it with a default `inspect`
+   run (231 vs 232 bad, 185 vs 189 clean detected).
+5. **Per-file coverage — fixed in `inspect`, open in `features`.** `inspect --json` has a
+   `coverage` field (`level` full / partial / name_only / none, the stages that ran, the
+   content type) and a summary line. `features` lines have no coverage field, and `inspect`
+   prints no line for a file that was fully checked and clean, so a harness still cannot tell
+   "checked, clean" from "type not identified" (190 files here) from one output.
+6. **Feature columns are not a fixed set — new.** A signal outside FILia's `vocab::SIGNALS`
+   (`trailing:padding`, all-zero or all-0xFF data after the image end) gets a column only when
+   it fires, so 7 files have 277 columns instead of 276; a **debug build panics** on these files
+   (`signal trailing:padding is missing in vocab::SIGNALS`). `train.m3_structure` fills the
+   missing count with 0; FILia should add the signal to its vocabulary.
+7. **Single-threaded `features` — open**; the harness runs several processes (fine for 4 cores).
+8. Archives are opened only with `inspect.open_archives = true` (off by default in FILia); the
+   matrix sets it, so container results describe the opt-in configuration.
+9. **Steganography is not run by FILia yet** (no configuration key); the optional stego model's
+   results enter as an extra engine (§3).
 
 ## 7. Limits of this first run
 
@@ -337,3 +420,126 @@ FILia was not changed; these are what a harness has to work around.
   unclear licences (off by default). No real malware.
 - Some "clean" sources contain parser regression files (labelled `clean-edgecase` where they
   could be recognised) and GovDocs1 can contain malware.
+
+## 8. Tests to run on a KVM machine / at full scale
+
+Everything above ran on a 4-core build machine without KVM, on 5,532 clean files. These runs
+decide the bets; run them on a machine with KVM (for the sandbox's VM per run), ≥ 16 cores,
+≥ 300 GB free disk. FILia must be able to scan **offline**: the runs below download only the
+corpus (and once the sandbox image); FILia itself never fetches anything at scan time. The
+corpus, results and features stay outside the repository and are never committed. Run Python
+with `-I`; corpus files are untrusted data. Write the results into §5 (new subsection per run,
+labelled with corpus size and FILia commit) and into TESTING.md part D.
+
+Setup (repos side by side; `$C` corpus, `$R` results, both outside the repositories):
+
+```bash
+git clone https://github.com/mrwiora/filia-detect-train.git
+git clone --recurse-submodules -b dev https://github.com/mrwiora/FILia.git
+(cd FILia && cargo build --release -p filia-cli); F=$PWD/FILia/target/release/filia
+cd filia-detect-train && uv sync --frozen --group dev --group cpu --group prep
+C=/srv/filia-corpus; R=/srv/filia-results; W=/srv/filia-work; mkdir -p $C $R $W
+git -C ../FILia log --oneline -1          # the FILia commit to put next to every number
+```
+
+**K1. Full corpus (~100,000 clean).** Default and local-evaluation sources first, then the large
+clean pieces of §2. Additional sources go into a copy of `sources.toml` outside the repository
+(`--sources`), so nothing with an unclear licence lands in git:
+
+```bash
+uv run python -I -m corpus.fetch --corpus $C --include corkami-pocs corkami-collisions \
+    cve-2023-4863-poc mei-fuzz mei-camera exif-samples pdfjs-testpdfs govdocs1-000
+# 60,000 Open Images train photos (CC-BY-2.0 rows only, ~18 GB); the manifest is written outside git
+uv run python -I -m prep.openimages_manifest --subset train --n 60000 \
+    --out $W/corpus-openimages-train.toml --name corpus-openimages-train --work $W/oi-untrusted
+cp corpus/sources.toml $W/sources-full.toml
+#   append to $W/sources-full.toml: a "manifest" source with manifest = "<absolute path of
+#   $W/corpus-openimages-train.toml>" (copy the openimages-val entry, id openimages-train); zip-url sources govdocs1-001 … -030
+#   (copy govdocs1-000, take each SHA-1 from zipfilelist-sha1.txt, leave sha256 empty and pass
+#   --pin once); mei-camera with the include globs widened to the whole repository; VISION as a
+#   manifest source with group = "dir" if lesc.dinfo.unifi.it is reachable (§2)
+uv run python -I -m corpus.fetch --corpus $C --sources $W/sources-full.toml --pin \
+    --include corkami-pocs corkami-collisions cve-2023-4863-poc mei-fuzz mei-camera exif-samples \
+              pdfjs-testpdfs govdocs1-000 govdocs1-001 …   # every added id
+jq -s 'group_by(.label) | map({label: .[0].label, n: length})' $C/index.jsonl
+```
+
+Expected: ≥ 100,000 clean files (≥ 30,000 camera originals or re-encodes for the bitstream bet,
+≥ 10,000 PDFs), every file with a licence and a SHA-256 in `index.jsonl`.
+
+**K2. Detection matrix (static FILia).** About 15–30 min on 16 cores.
+
+```bash
+uv run python -I -m eval.matrix --filia $F --index $C/index.jsonl --detect ../FILia/detect \
+    --out $R/k2 --title "FILia detection matrix (full corpus, FILia <commit>)"
+uv run python -I -m eval.matrix --filia $F --index $C/index.jsonl --detect ../FILia/detect \
+    --sources <the default-enabled ids, §3> --out $R/k2-default
+# what a default scan reports (content scope "media"; the matrix measures scope "all", §6.4)
+$F inspect --no-config --set inspect.open_archives=true --set inspect.time_limit=120 --json $C > $R/k2-inspect.jsonl
+```
+
+Decides: D1–D3 of TESTING.md. Per component: unique detections (none → removal candidate) and
+false alarms per 100k with the 95% upper bound; the release gate is ≤ 10 per 100k, now
+measurable. **Bitstream bet**: FM-090…092 on camera originals ≤ 10 per 100k → keep, else
+downgrade or fix the encoder cases it hits. `severity_mismatches` in `matrix.json` must be 0.
+
+**K3. YARA (optional third-party rule sets).**
+
+```bash
+uv run python -I -m eval.yara_bundle --filia $F --work $W/yara
+uv run python -I -m eval.matrix --filia $F --index $C/index.jsonl --detect ../FILia/detect \
+    --models $W/yara/bundle-reversinglabs.tar --models-manifest $W/yara/models-eval.toml --out $R/k3-yara
+```
+
+Decides: whether YARA has unique detections worth its scan time (report both). Needs real
+malware (password-protected store, §1 "malicious-pdf-sets") to say anything; without it record
+"not decidable".
+
+**K4. ClamAV (extra engine).** Offline after `freshclam` once:
+
+```bash
+sudo apt-get install -y clamav && sudo freshclam
+clamscan --no-summary -r --scan-archive=yes $C > $R/clamscan.txt
+uv run python -I -m eval.engines clamav --corpus $C $R/clamscan.txt > $R/clamav.jsonl
+uv run python -I -m eval.matrix --filia $F --index $C/index.jsonl --detect ../FILia/detect \
+    --out $R/k2 --engine clamav=$R/clamav.jsonl          # reuses K2's cache
+```
+
+Decides: whether ClamAV finds anything FILia does not (unique detections) at an acceptable false
+alarm rate — an input for recommending it next to FILia, not for bundling it.
+
+**K5. Sandbox (needs KVM: Kata Containers, a VM per run).** On the bad set and a clean sample:
+
+```bash
+$F sandbox check                     # expect: engine found, runtime kata (VM per run)
+$F sandbox build                     # once, online; every run after is offline
+$F scan --no-config --set inspect.enabled=true --set inspect.open_archives=true \
+    --set sandbox.enabled=true --set 'sandbox.select="all"' -o $R/k5-scan.json $C/<bad + 5k clean sample>
+uv run python -I -m eval.engines filia-sandbox --corpus $C --all-opened $R/k5-scan.json > $R/sandbox.jsonl
+uv run python -I -m eval.matrix --filia $F --index $C/index.jsonl --detect ../FILia/detect \
+    --out $R/k2 --engine sandbox=$R/sandbox.jsonl --engine clamav=$R/clamav.jsonl
+```
+
+Decides: D4 — sandbox findings (FM-100…119) on bad files the static stages miss (start with the
+46 crash reproducers and 33 collision polyglots no component detects), and its false alarms on
+clean files; time per file. Few unique detections → the sandbox stays an opt-in add-on.
+
+**K6. M3 tree model at 1e-4.**
+
+```bash
+uv run --group cpu python -I -m train.m3_structure --index $C/index.jsonl --filia $F \
+    --features-out $R/m3/features.jsonl --out $R/m3
+```
+
+Decides: D5 — leave-one-family-out model recall at FPR 1e-4 (now measurable with ≥ 10,000
+clean) minus the rules' recall, files only the model finds, and "rules or model" within the
+same budget. The model ships only if it beats the rules alone at 1e-4 on left-out families
+(≥ 70 % target in PLAN.md); otherwise record "does not ship".
+
+**K7. Steganography (optional component, off by default in scans).** Only if the stego model
+(M6) has been trained (TESTING.md part F): score the photos of the corpus with it outside FILia,
+write one engine line per flagged file (`{"path": …, "rule": "stego:<method>", "severity":
+"medium"}`, plus `{"path": …, "inspected": true}` for every scored file), and add
+`--engine stego=$R/stego.jsonl`. Report detections, false alarms per 100k **and seconds per
+file**: it stays off by default; the numbers decide whether it is worth offering at all (D6).
+
