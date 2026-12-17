@@ -53,5 +53,10 @@ High/Critical findings.
   repository. Network access is only needed here, for training.
 - **Everything works without the models.** The rules are the full product; every model is an
   optional add-on and ships only if the evaluation shows a real benefit over the rules alone.
+- **We never redistribute other projects' models or datasets.** The user fetches them with a
+  bundle command on an online machine (`filia models bundle`, from the original source, after
+  accepting each licence) and installs the bundle on the offline scanner (`filia models install`).
+  We ship only our own models and a manifest of URLs and SHA-256 hashes (see "Third-party
+  models" in `docs/PLAN.md`).
 - **A local LLM is an optional extra, still to be evaluated.** If it ever ships, it runs locally,
   is off by default, and nothing depends on it (see "Optional: local LLM" in `docs/PLAN.md`).

@@ -30,6 +30,10 @@ detector and always give the explanation. The models add:
    model file the user supplies and runs locally). It must stay offline, off by default, and
    nothing may depend on it. Whether it is worth having is decided by an evaluation (see
    "Optional: local LLM" below), not assumed.
+5. **We never redistribute third-party models or datasets.** Anything we did not create
+   ourselves (pretrained weights, LLMs, other projects' detectors, datasets) is fetched by the
+   **user**, with a bundle command they run themselves, from the original source and under the
+   original licence. See "Third-party models: the user's bundle command" below.
 
 Scope decision (Matthias, 2026-12-17): **we train on any information we can get**. The models are
 not sold and the data is not monetised; the aim is a good, reliable model.
@@ -180,6 +184,67 @@ M1–M5 need no GPU. They run on a laptop CPU, or on the GPU instance after M6
 for speed optimisations and their effect on detection quality is
 [`CPU-INFERENCE-TEST-PLAN.md`](CPU-INFERENCE-TEST-PLAN.md).
 
+## Third-party models: the user's bundle command
+
+**Why.** Bundling another project's model inside FILia or a release download makes us a
+redistributor: we would have to comply with (and may be barred by) its licence, e.g. NC/ND terms,
+Llama/Gemma community licences, gated models, attribution and notice duties. If the user fetches
+the model themselves from the original source, they accept its licence directly, and we only
+ship a pointer (URL + SHA-256). The same command also solves offline use: the scanning machine
+never needs internet access.
+
+**What we ship vs. what the user fetches:**
+
+| Item | Who provides it | How |
+|---|---|---|
+| FILia rules | us | compiled in |
+| Our own models trained only on permissive + generated data (default builds of M1–M6) | us | compiled in or a release file, pinned SHA-256 |
+| Third-party models: local LLM (e.g. Qwen/Granite GGUF), Magika, pretrained backbones, other projects' detectors | **user** | bundle command |
+| "Full builds" trained on NC/ND/no-licence data (ALASKA2, BOSSbase, …) | **user** | they run this repo's prep + train scripts themselves on data they download; we publish scripts and manifests, never those weights |
+| Training datasets | **user** (or us, for our own training) | `prep/fetch.py` downloads from the original URLs per manifest; data is never committed or re-hosted |
+
+**Flow (two machines, the scanner stays offline):**
+
+```
+online machine                                   offline scanning machine
+filia models bundle [--only llm,magika] --out filia-models.tar
+  1. reads the model manifest pinned in FILia     filia models install filia-models.tar
+  2. shows each licence + URL, asks to accept       verifies every SHA-256 against the
+     (or --accept-licences <ids> for scripts)       manifest compiled into FILia, unpacks
+  3. downloads from the ORIGINAL source only        into the local model directory
+  4. verifies SHA-256, writes the tar with
+     the manifest, licence texts, acceptance log   filia scan ... (uses models if present,
+                                                   full rule coverage if not)
+```
+
+- Same machine works too: `filia models bundle --install`.
+- **The scanner never downloads anything**; a missing or hash-mismatched model just means that
+  optional add-on is off (one Info line in the report), never an error.
+- **Model manifest** (`models.toml`, maintained in this repo, pinned into each FILia release):
+
+  ```toml
+  [[model]]
+  id         = "llm-qwen3-1.7b-q4"            # stable id, used by --only and in reports
+  role       = "llm-explain"                 # which optional add-on uses it
+  url        = "https://huggingface.co/<org>/<repo>/resolve/<commit>/<file>.gguf"  # original source, pinned revision
+  sha256     = "…"
+  bytes      = 1100000000
+  licence    = "Apache-2.0"
+  licence_url = "https://…/LICENSE"
+  gated      = false                         # true: user must sign in at the source first; bundle prints how
+  redistributable = true                     # informational; we still never re-host
+  notes      = "optional; evaluated in docs/PLAN.md 'Optional: local LLM'"
+  ```
+
+- **Our training scripts follow the same rule.** Pretrained backbones (timm/Hugging Face) are
+  downloaded by the user's training run, not by us; `aws/` and `prep/` only ever fetch from
+  original sources listed in `data/*.toml`.
+- Pretrained ImageNet weights used to initialise M6: check the weight licence before shipping a
+  default build derived from them; if unclear, train the default build from scratch or let the
+  user produce it.
+- The matching `filia models bundle / install` commands are being built in FILia; this repo
+  owns `models.toml` and the licence review of every entry.
+
 ## Optional: local LLM (to be evaluated)
 
 Status: idea, not committed. Research: `research/filename-tricks/5-local-model.md`.
@@ -189,7 +254,8 @@ Status: idea, not committed. Research: `research/filename-tricks/5-local-model.m
   Never screens a whole scan (too slow: ≈ 1–5 names per second on 4 cores) and never decides
   severity or exit codes.
 - **Offline:** runs locally (llama.cpp or a pure-Rust runtime behind a cargo feature that is off
-  by default); the user supplies the model file; no network access. Permissive models only
+  by default); the user fetches the model with the bundle command (never bundled by us); no
+  network access on the scanning machine. Permissive models only
   (Apache-2.0/MIT, e.g. Qwen or Granite), nothing FILia depends on.
 - **Evaluation before any decision**, on the same held-out sets as the other models:
   1. Does it flag true attacks that rules + models missed (recall gain on left-out and
@@ -246,8 +312,9 @@ export/       converters to FILIAML and ONNX, test vectors
   Recommended: publish two builds of each model:
   - a **default build** trained only on permissively licensed data plus generated data, bundled
     with FILia;
-  - a **full build** trained on everything, shipped as a separate optional model file under a
-    non-commercial licence.
+  - a **full build** trained on everything. We do **not** publish these weights: users who want
+    it run this repo's scripts themselves on data they download (see "Third-party models: the
+    user's bundle command").
   - Compare their metrics; if the full build is clearly better, decide then.
 - **Kaggle ALASKA2 rules** were not readable during research; check before use.
 - **Malware sources:** MalwareBazaar terms are fine for research; VirusShare and VirusTotal need
