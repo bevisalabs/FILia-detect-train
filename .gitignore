@@ -1,0 +1,35 @@
+# Python / uv
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.ruff_cache/
+
+# Data, never in git (manifests in data/*.toml are the exception)
+fdt-data/
+results/
+runs/
+*.npz
+*.npy
+*.jpg
+*.jpeg
+*.png
+*.tar
+*.tar.gz
+*.parquet
+*.jsonl
+
+# Models and checkpoints
+*.pt
+*.pth
+*.onnx
+*.ckpt
+*.safetensors
+model_card.json
+
+# Secrets and local config
+aws/config.env
+.env
+*.pem

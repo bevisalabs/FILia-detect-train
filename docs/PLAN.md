@@ -32,6 +32,29 @@ detector and always give the explanation. The models add:
 1. tolerance for variants of known tricks that no rule matches exactly, and
 2. a low-severity finding "unusual, not explained by a rule" for possibly new tricks.
 
+## Hard requirements (Matthias, 2026-12-17)
+
+1. **Offline, always.** FILia never opens a network connection to scan, score or explain: no
+   cloud APIs, no telemetry, no downloading of rules, models or weights at runtime. Models are
+   either compiled in (pinned SHA-256) or separate files the user places on disk. Network access
+   happens only here, at training time (data collection, AWS), never in FILia.
+2. **Everything works without the models.** The deterministic rules are the complete product.
+   Every model in this plan (M1–M6) is an **optional add-on** behind a switch or cargo feature,
+   and a scan without any model gives full rule coverage, explanations and exit codes.
+3. **An add-on ships only if it proves a benefit.** Each one is evaluated against the rules alone
+   (release gates below and [`CPU-INFERENCE-TEST-PLAN.md`](CPU-INFERENCE-TEST-PLAN.md)): it must
+   find things the rules miss, at an acceptable false-alarm rate and CPU cost. If it doesn't,
+   it is not shipped.
+4. **A local LLM is optional too, and still to be evaluated.** It may become an opt-in extra
+   (for example a "second opinion" or explanation for a short list of flagged files, with a
+   model file the user supplies and runs locally). It must stay offline, off by default, and
+   nothing may depend on it. Whether it is worth having is decided by an evaluation (see
+   "Optional: local LLM" below), not assumed.
+5. **We never redistribute third-party models or datasets.** Anything we did not create
+   ourselves (pretrained weights, LLMs, other projects' detectors, datasets) is fetched by the
+   **user**, with a bundle command they run themselves, from the original source and under the
+   original licence. See "Third-party models: the user's bundle command" below.
+
 Scope decision (Matthias, 2026-12-17): **we train on any information we can get**. The models are
 not sold and the data is not monetised; the aim is a good, reliable model.
 
@@ -68,7 +91,8 @@ Most of this plan is about closing that gap.
 
 Not planned: AI-generated media detection (best detectors reach ~75% and drop to 18–30% on new
 generators), unsupervised Isolation Forest on structure (2% recall at 1% false alarms in tests),
-LLMs as detectors (1–5 names per second on CPU).
+LLMs as the *primary* detector (1–5 names per second on CPU); an optional local LLM add-on is
+evaluated separately, see below.
 
 ## Data
 
@@ -175,6 +199,109 @@ gen/ + data manifests ──► filia features --jsonl (the SAME Rust code FILia
 | M6 training | rented A100 / L40S | 4–6 GPU-h per run | ~US$15–40 per run, US$50–150 with tuning |
 | Storage | 0.5–1 TB | | own disk |
 
+Update 2026-12-17: the AWS set-up in `docs/AWS-TRAINING.md` splits the work into a CPU prep stage
+(c7a.16xlarge Spot or a laptop: download, tiles, conseal stego, int16 DCT shards to S3) and a
+pure-learning GPU stage in **eu-north-1 (Stockholm)**. The recommended GPU is a **g5.xlarge
+(A10G) Spot**, with checkpoints to S3 and auto-resume. Estimates:
+- about 4 GPU-h and US$2.5 per 256² run, about 16 GPU-h and US$10 per 512² run;
+- about US$25–40 for a full tuning campaign on Spot (US$44–70 on-demand).
+
+M1–M5 need no GPU. They run on a laptop CPU, or on the GPU instance after M6
+(`FDT_EXTRA_MODELS`). All models must run efficiently on a normal CPU inside FILia; the test plan
+for speed optimisations and their effect on detection quality is
+[`CPU-INFERENCE-TEST-PLAN.md`](CPU-INFERENCE-TEST-PLAN.md).
+
+## Third-party models: the user's bundle command
+
+**Why.** Bundling another project's model inside FILia or a release download makes us a
+redistributor: we would have to comply with (and may be barred by) its licence, e.g. NC/ND terms,
+Llama/Gemma community licences, gated models, attribution and notice duties. If the user fetches
+the model themselves from the original source, they accept its licence directly, and we only
+ship a pointer (URL + SHA-256). The same command also solves offline use: the scanning machine
+never needs internet access.
+
+**What we ship vs. what the user fetches:**
+
+| Item | Who provides it | How |
+|---|---|---|
+| FILia rules | us | compiled in |
+| Our own models trained only on permissive + generated data (default builds of M1–M6) | us | compiled in or a release file, pinned SHA-256 |
+| Third-party models: local LLM (e.g. Qwen/Granite GGUF), Magika, pretrained backbones, other projects' detectors | **user** | bundle command |
+| Third-party YARA rule sets (`role = "yara-rules"`, same manifest fields) | **user** | bundle command |
+| "Full builds" trained on NC/ND/no-licence data (ALASKA2, BOSSbase, …) | **user** | they run this repo's prep + train scripts themselves on data they download; we publish scripts and manifests, never those weights |
+| Training datasets | **user** (or us, for our own training) | `prep/fetch.py` downloads from the original URLs per manifest; data is never committed or re-hosted |
+
+**Flow (two machines, the scanner stays offline):**
+
+```
+online machine                                   offline scanning machine
+filia models bundle [--only llm,magika] --out filia-models.tar
+  1. reads the model manifest pinned in FILia     filia models install filia-models.tar
+  2. shows each licence + URL, asks to accept       verifies every SHA-256 against the
+     (or --accept-licences <ids> for scripts)       manifest compiled into FILia, unpacks
+  3. downloads from the ORIGINAL source only        into the local model directory
+  4. verifies SHA-256, writes the tar with
+     the manifest, licence texts, acceptance log   filia scan ... (uses models if present,
+                                                   full rule coverage if not)
+```
+
+- Same machine works too: `filia models bundle --install`.
+- **The scanner never downloads anything**; a missing or hash-mismatched model just means that
+  optional add-on is off (one Info line in the report), never an error.
+- **Model manifest** (`models.toml`, in FILia, pinned into each release; entries reviewed here):
+
+  ```toml
+  [[model]]
+  id         = "llm-qwen3-1.7b-q4"            # stable id, used by --only and in reports
+  role       = "llm-explain"                 # which optional add-on uses it
+  url        = "https://huggingface.co/<org>/<repo>/resolve/<commit>/<file>.gguf"  # original source, pinned revision
+  sha256     = "…"
+  bytes      = 1100000000
+  licence    = "Apache-2.0"
+  licence_url = "https://…/LICENSE"
+  gated      = false                         # true: user must sign in at the source first; bundle prints how
+  redistributable = true                     # informational; we still never re-host
+  notes      = "optional; evaluated in docs/PLAN.md 'Optional: local LLM'"
+  ```
+
+- **Our training scripts follow the same rule.** Pretrained backbones (timm/Hugging Face) are
+  downloaded by the user's training run, not by us; `aws/` and `prep/` only ever fetch from
+  original sources listed in `data/*.toml`.
+- Pretrained ImageNet weights used to initialise M6: check the weight licence before shipping a
+  default build derived from them; if unclear, train the default build from scratch or let the
+  user produce it.
+- FILia has `filia models list | bundle | install` (FILia PR 8). The manifest lives in FILia at
+  `crates/filia-models/models.toml` and is compiled into the binary; it is empty until entries
+  pass review. **This repo owns the licence review**: an entry is added there only after its
+  licence, source and SHA-256 are checked here. Test a candidate list first with
+  `filia models bundle --manifest FILE`.
+- Roles FILia uses: `yara-rules` (.yar or a ZIP of them, run by yara-x), `type-detection`
+  (Magika, next), and for our models e.g. `tree-model`.
+
+## Optional: local LLM (to be evaluated)
+
+Status: idea, not committed. Research: `research/filename-tricks/5-local-model.md`.
+
+- **Role:** opt-in "second opinion" and plain-language explanation for the top N findings that
+  rules or models already flagged (N ≤ 200), e.g. `filia explain --llm <model.gguf> <path>`.
+  Never screens a whole scan (too slow: ≈ 1–5 names per second on 4 cores) and never decides
+  severity or exit codes.
+- **Offline:** runs locally (llama.cpp or a pure-Rust runtime behind a cargo feature that is off
+  by default); the user fetches the model with the bundle command (never bundled by us); no
+  network access on the scanning machine. Permissive models only
+  (Apache-2.0/MIT, e.g. Qwen or Granite), nothing FILia depends on.
+- **Evaluation before any decision**, on the same held-out sets as the other models:
+  1. Does it flag true attacks that rules + models missed (recall gain on left-out and
+     time-split families)?
+  2. Does it reduce false alarms when used as a second opinion (share of benign flagged files
+     it correctly clears)?
+  3. Are its explanations correct (manual review of ≥ 200 explanations; a confidently wrong
+     explanation counts as a failure)?
+  4. Is it deterministic enough (same answer across 5 runs and across OSes with fixed seed)?
+  5. Cost: seconds per file, RAM, model size.
+- **Ship as an optional add-on only if** it improves 1 or 2 measurably and passes 3 and 4.
+  Otherwise drop it; FILia loses nothing.
+
 ## Privacy
 
 Donated real-world data is limited to **feature vectors and file names that the donor approves**;
@@ -187,6 +314,8 @@ export (`filia features --export`) the user reviews.
 docs/         PLAN.md, model cards, decision records
 research/     the research reports this plan is based on
 data/         manifests only (*.toml: url, sha256, licence, label, family)
+prep/         CPU stage: fetch + verify, cover tiles, stego (conseal), training shards
+aws/          launch scripts for the CPU prep and GPU training instances
 gen/          generators for positive samples (names, media, stego)
 features/     glue that calls `filia features` and writes parquet
 train/        training scripts per model (m1_names.py, m3_structure.py, …)
@@ -217,13 +346,15 @@ export/       converters to FILIAML and ONNX, test vectors
   Recommended: publish two builds of each model:
   - a **default build** trained only on permissively licensed data plus generated data, bundled
     with FILia;
-  - a **full build** trained on everything, shipped as a separate optional model file under a
-    non-commercial licence.
+  - a **full build** trained on everything. We do **not** publish these weights: users who want
+    it run this repo's scripts themselves on data they download (see "Third-party models: the
+    user's bundle command").
   - Compare their metrics; if the full build is clearly better, decide then.
 - **Kaggle ALASKA2 rules** were not readable during research; check before use.
 - **Malware sources:** MalwareBazaar terms are fine for research; VirusShare and VirusTotal need
   an access request.
-- **Where the data lives** (local disk vs a bucket) and who runs the GPU jobs.
+- **Where the data lives** (local disk vs a bucket) and who runs the GPU jobs. Proposal: one S3
+  bucket in the training region, see `docs/AWS-TRAINING.md`.
 
 ## Sources
 

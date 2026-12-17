@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+# GPU-box entry point (started by aws/user-data-train.sh, or by hand on any GPU machine).
+#
+#   1. put the prepared shards on the fastest local disk (instance-store NVMe if present),
+#   2. watch for a Spot interruption notice and tell the trainer to checkpoint,
+#   3. run train/m6_jpeg_stego.py (resumes from S3 automatically),
+#   4. upload the console log, then power off (the instance terminates) unless FDT_NO_SHUTDOWN=1.
+#
+# No data preparation happens here: no downloads from the internet, no JPEG work, no stego.
+#
+# Required env: FDT_BUCKET, FDT_DATASET, FDT_RUN_ID
+# Optional env: FDT_PREFIX (default filia-detect), FDT_TRAIN_ARGS, FDT_DATA_ROOT, FDT_NO_SHUTDOWN,
+#               FDT_EXTRA_MODELS ("m1_names m3_structure": CPU models to train after M6 on this box),
+#               FDT_EXTRA_MODELS_DEMO=1 (train those on built-in demo data, a wiring test)
+set -Eeuo pipefail
+
+: "${FDT_BUCKET:?set FDT_BUCKET}"
+: "${FDT_DATASET:?set FDT_DATASET (dataset version under datasets/)}"
+: "${FDT_RUN_ID:?set FDT_RUN_ID}"
+FDT_PREFIX="${FDT_PREFIX:-filia-detect}"
+FDT_TRAIN_ARGS="${FDT_TRAIN_ARGS:-}"
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+S3_BASE="s3://${FDT_BUCKET}/${FDT_PREFIX}"
+S3_RUN="${S3_BASE}/runs/${FDT_RUN_ID}"
+
+log() { printf '[run_train %(%H:%M:%S)T] %s\n' -1 "$*"; }
+
+# ---------------------------------------------------------------- 1. fast local disk
+pick_data_root() {
+  if [[ -n "${FDT_DATA_ROOT:-}" ]]; then echo "$FDT_DATA_ROOT"; return; fi
+  local dev
+  # instance-store NVMe (g5/g6/g6e have one 250 GB+ local SSD); never the EBS root volume
+  for dev in /dev/nvme*n1; do
+    [[ -b "$dev" ]] || continue
+    if [[ "$(cat "/sys/block/$(basename "$dev")/device/model" 2>/dev/null)" == *"Instance Storage"* ]]; then
+      if ! findmnt -S "$dev" >/dev/null; then
+        sudo mkfs.ext4 -q -F -E nodiscard "$dev" >&2
+        sudo mkdir -p /mnt/fdt
+        sudo mount -o noatime "$dev" /mnt/fdt
+        sudo chown "$(id -u):$(id -g)" /mnt/fdt
+      fi
+      findmnt -n -o TARGET -S "$dev"
+      return
+    fi
+  done
+  mkdir -p "$HOME/fdt-data"
+  echo "$HOME/fdt-data"
+}
+DATA_ROOT="$(pick_data_root)"
+DATA_DIR="${DATA_ROOT}/datasets/${FDT_DATASET}"
+mkdir -p "${DATA_ROOT}/features"
+RUN_DIR="${DATA_ROOT}/runs/${FDT_RUN_ID}"
+STOP_FILE="${RUN_DIR}/STOP"
+mkdir -p "$DATA_DIR" "$RUN_DIR"
+rm -f "$STOP_FILE"
+exec > >(tee -a "${RUN_DIR}/console.log") 2>&1
+log "data root ${DATA_ROOT}; dataset ${FDT_DATASET}; run ${S3_RUN}"
+
+# shellcheck disable=SC2329  # invoked via trap
+finish() {
+  local rc=$?
+  log "trainer exit code ${rc}"
+  aws s3 cp --only-show-errors "${RUN_DIR}/console.log" "${S3_RUN}/logs/console-$(date +%s).log" || true
+  if [[ "${FDT_NO_SHUTDOWN:-0}" != "1" ]]; then
+    log "powering off (instance terminates: InstanceInitiatedShutdownBehavior=terminate)"
+    sudo shutdown -h now || true
+  fi
+}
+trap finish EXIT
+
+# ---------------------------------------------------------------- 2. pull shards (in-region S3 -> EC2 is free)
+aws configure set default.s3.max_concurrent_requests 64
+t0=$SECONDS
+aws s3 sync --only-show-errors "${S3_BASE}/datasets/${FDT_DATASET}" "$DATA_DIR"
+log "dataset synced in $((SECONDS - t0)) s ($(du -sh "$DATA_DIR" | cut -f1))"
+
+# ---------------------------------------------------------------- 3. spot interruption watcher (IMDSv2)
+spot_watch() {
+  while sleep 5; do
+    local tok code
+    tok=$(curl -s -m 2 -X PUT http://169.254.169.254/latest/api/token \
+      -H "X-aws-ec2-metadata-token-ttl-seconds: 300") || continue
+    code=$(curl -s -m 2 -o /dev/null -w '%{http_code}' -H "X-aws-ec2-metadata-token: $tok" \
+      http://169.254.169.254/latest/meta-data/spot/instance-action) || continue
+    if [[ "$code" == "200" ]]; then
+      log "spot interruption notice received - asking trainer to checkpoint"
+      touch "$STOP_FILE"
+      return
+    fi
+  done
+}
+spot_watch &
+WATCH_PID=$!
+
+# ---------------------------------------------------------------- 4. train
+cd "$REPO_DIR"
+nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv || true
+set +e
+# shellcheck disable=SC2086  # FDT_TRAIN_ARGS is intentionally word-split
+uv run --frozen --no-sync python -I -m train.m6_jpeg_stego \
+  --data "$DATA_DIR" --run-dir "$RUN_DIR" --s3-run "$S3_RUN" --stop-file "$STOP_FILE" \
+  --device "${FDT_DEVICE:-cuda}" ${FDT_TRAIN_ARGS}
+rc=$?
+set -e
+kill "$WATCH_PID" 2>/dev/null || true
+
+# ---------------------------------------------------------------- 5. optional CPU models (M1, M3)
+# They need no GPU; running them here just saves a separate session. Only after M6 finished
+# (rc 0), so a Spot interruption (rc 3) relaunches straight into M6.
+if [[ "$rc" == 0 && -n "${FDT_EXTRA_MODELS:-}" ]]; then
+  for m in ${FDT_EXTRA_MODELS}; do
+    case "$m" in m1_names|m3_structure) ;; *) log "unknown extra model '$m', skipped"; continue ;; esac
+    out="${RUN_DIR}/${m}"
+    feat="${DATA_ROOT}/features/${m}.jsonl"
+    if [[ "${FDT_EXTRA_MODELS_DEMO:-0}" == "1" ]]; then
+      src=(--demo)
+    elif aws s3 cp --only-show-errors "${S3_BASE}/features/${m}.jsonl" "$feat" 2>/dev/null; then
+      src=(--data "$feat")
+    else
+      log "no ${S3_BASE}/features/${m}.jsonl - ${m} skipped (set FDT_EXTRA_MODELS_DEMO=1 for demo data)"
+      continue
+    fi
+    log "training ${m} (${src[*]})"
+    if uv run --frozen --no-sync python -I -m "train.${m}" "${src[@]}" --out "$out"; then
+      aws s3 cp --only-show-errors --recursive "$out" "${S3_RUN}/${m}/"
+    else
+      log "${m} failed"; rc=1
+    fi
+  done
+fi
+exit "$rc"

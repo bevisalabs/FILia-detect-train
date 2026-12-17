@@ -1,0 +1,127 @@
+"""Build a pinned cover manifest from Open Images (CC BY 2.0 subset).
+
+Open Images publishes per-image metadata (licence, author, landing page) as CSV, and CVDF hosts
+the images (rescaled to at most 1024 px on the long side) in the public S3 bucket
+``open-images-dataset`` (anonymous access; key ``<subset>/<ImageID>.jpg``).
+
+This script:
+  1. downloads the metadata CSV into an *untrusted* directory,
+  2. keeps rows whose licence is CC BY 2.0 (permissive, OK for the default build),
+  3. samples N rows deterministically (seed),
+  4. downloads each image once to pin its SHA-256 (trust on first use),
+  5. writes ``data/<name>.toml``.
+
+Run it with ``python -I`` (isolated mode), because it reads downloaded files:
+
+    uv run --group prep python -I -m prep.openimages_manifest \
+        --subset validation --n 64 --out data/covers-openimages-starter.toml \
+        --work /tmp/fdt-untrusted/openimages
+
+For the full training set use ``--subset train --n 100000`` (≈ 25 GB of images); run that on the
+CPU prep instance, not on a laptop at home, so the downloads stay inside AWS.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import random
+import sys
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from fdtlib import manifest as mf
+
+CSV_URLS = {
+    "validation": "https://storage.googleapis.com/openimages/2018_04/validation/validation-images-with-rotation.csv",
+    "test": "https://storage.googleapis.com/openimages/2018_04/test/test-images-with-rotation.csv",
+    "train": "https://storage.googleapis.com/openimages/2018_04/image_ids_and_rotation.csv",
+}
+IMAGE_URL = "https://open-images-dataset.s3.amazonaws.com/{subset}/{image_id}.jpg"
+LICENCE_MAP = {
+    "https://creativecommons.org/licenses/by/2.0/": "CC-BY-2.0",
+}
+MAX_IMAGE_BYTES = 30 * 1024 * 1024
+UA = {"User-Agent": "filia-detect-train-prep/0.1"}
+
+
+def fetch(url: str, dest: Path, max_bytes: int) -> None:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_name(dest.name + ".part")
+    req = urllib.request.Request(url, headers=UA)
+    with urllib.request.urlopen(req, timeout=60) as r, open(tmp, "wb") as f:
+        total = 0
+        while chunk := r.read(1 << 20):
+            total += len(chunk)
+            if total > max_bytes:
+                raise ValueError(f"{url}: larger than {max_bytes} bytes")
+            f.write(chunk)
+    tmp.replace(dest)
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    ap.add_argument("--subset", choices=sorted(CSV_URLS), default="validation")
+    ap.add_argument("--n", type=int, default=64)
+    ap.add_argument("--seed", type=int, default=20261217)
+    ap.add_argument("--out", type=Path, required=True)
+    ap.add_argument("--name", default=None)
+    ap.add_argument("--work", type=Path, required=True, help="untrusted download directory")
+    ap.add_argument("--jobs", type=int, default=16)
+    args = ap.parse_args(argv)
+
+    work = args.work.resolve()
+    csv_path = work / f"{args.subset}-metadata.csv"
+    if not csv_path.exists():
+        print(f"downloading metadata CSV for {args.subset} ...", file=sys.stderr)
+        fetch(CSV_URLS[args.subset], csv_path, max_bytes=2 * 1024**3)
+
+    rows = []
+    with open(csv_path, newline="", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            lic = LICENCE_MAP.get(row.get("License", ""))
+            if lic and row.get("Subset", args.subset) == args.subset:
+                rows.append((row, lic))
+    rows.sort(key=lambda r: r[0]["ImageID"])
+    random.Random(args.seed).shuffle(rows)
+    rows = rows[: args.n]
+    print(f"{len(rows)} CC BY 2.0 rows selected", file=sys.stderr)
+
+    def pin(entry):
+        row, lic = entry
+        iid = row["ImageID"]
+        if not all(c in "0123456789abcdef" for c in iid):
+            raise ValueError(f"unexpected ImageID {iid!r}")
+        url = IMAGE_URL.format(subset=args.subset, image_id=iid)
+        dest = work / "images" / f"{iid}.jpg"
+        if not dest.exists():
+            fetch(url, dest, MAX_IMAGE_BYTES)
+        attribution = f"{row.get('Author', '')} - {row.get('Title', '')} - {row.get('OriginalLandingURL', '')}"
+        return mf.Item(
+            id=iid, url=url, sha256=mf.sha256_file(dest), licence=lic, label="clean",
+            family="openimages", attribution=attribution,
+        )
+
+    with ThreadPoolExecutor(args.jobs) as ex:
+        items = list(ex.map(pin, rows))
+
+    m = mf.Manifest(
+        name=args.name or args.out.stem,
+        family="openimages",
+        kind="cover",
+        ship_ok=True,
+        description=(
+            f"Open Images {args.subset} subset, CC BY 2.0 only, n={len(items)}, seed={args.seed}. "
+            "Images from the CVDF bucket open-images-dataset (rescaled to <=1024 px). "
+            "Attribution required when redistributing images; weights: see docs/PLAN.md."
+        ),
+        items=items,
+    )
+    mf.dump(m, args.out)
+    print(f"wrote {args.out} ({len(items)} items)", file=sys.stderr)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

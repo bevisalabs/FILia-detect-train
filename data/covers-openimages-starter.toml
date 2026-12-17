@@ -1,0 +1,519 @@
+# Generated manifest. Data is NOT in git; only url + sha256 + licence.
+[manifest]
+name = "covers-openimages-starter"
+family = "openimages"
+kind = "cover"
+ship_ok = true
+description = "Open Images validation subset, CC BY 2.0 only, n=64, seed=20261217. Images from the CVDF bucket open-images-dataset (rescaled to <=1024 px). Attribution required when redistributing images; weights: see docs/PLAN.md."
+
+[[item]]
+id = "7e9c5acdbdcd2381"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/7e9c5acdbdcd2381.jpg"
+sha256 = "dff129dcaf92e2c62c6dbc2627ba7f82b8198880cfd4468e9071d4f3647dabd8"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "狐☯忠 ❂ Fidelis - West & East [2D] - https://www.flickr.com/photos/vulpesfidelis/7866060602"
+
+[[item]]
+id = "67dcab1e6eeb12da"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/67dcab1e6eeb12da.jpg"
+sha256 = "2aa1ba7f8fee152a9df1ae771b35065da529ccba5577aed6807c3dbbca7cc2ce"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Robbert Hoeffnagel - Lichtmuseum in Unna (Duitsland) - https://www.flickr.com/photos/robberthoeffnagel/1459486194"
+
+[[item]]
+id = "c16b6ab96ac2efc7"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/c16b6ab96ac2efc7.jpg"
+sha256 = "9b36167b046a1150d5197af4ac4e2500657ed68f66c33b55697fad6ec4db03b1"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Futurilla - Black sign board - creative commons - https://www.flickr.com/photos/futurilla/8913515801"
+
+[[item]]
+id = "adbbe2ecb92408ec"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/adbbe2ecb92408ec.jpg"
+sha256 = "79d171ec01c286302455b9acf38fb430e4b07ab9c5958f076965e86fc021119a"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Giang - DSC_0014 - https://www.flickr.com/photos/smiley_river/2609861838"
+
+[[item]]
+id = "e9aed6feccd22e55"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/e9aed6feccd22e55.jpg"
+sha256 = "8698c7e0efd6ae92edc74d7ea7387dfe7b949d2c5f62731fca91c6ca20b8d05f"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Werner  Bayer - Range Rover 400-LE Luxury Edition - https://www.flickr.com/photos/wbayercom/16777669452"
+
+[[item]]
+id = "65ebdb225140d906"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/65ebdb225140d906.jpg"
+sha256 = "84254323ba256cbbba18471df99f08111295ea3e00466a1dc9e6cf892b3137c4"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Allen McGregor - Bay Window - https://www.flickr.com/photos/allenmcgregor/2026987732"
+
+[[item]]
+id = "c33863fdc330a5b5"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/c33863fdc330a5b5.jpg"
+sha256 = "6fba932bd91550f677a721d46b7c85005656df3c420be70fdbb75c9236b0038c"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Angelika Spanke - Pert - https://www.flickr.com/photos/aspanke/14439521931"
+
+[[item]]
+id = "e5b2f74566fa06c4"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/e5b2f74566fa06c4.jpg"
+sha256 = "f84537ae5f63164e01ef8bdfecbbf3e35c32af5cf59c43972e1023d9d8584252"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Matt Zimmerman - Gray wolf in Denali National Park - https://www.flickr.com/photos/16725630@N00/6068120854"
+
+[[item]]
+id = "afd7c3479f6e7725"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/afd7c3479f6e7725.jpg"
+sha256 = "b5b69b80d94d9ace60d1d4b37599d681e382200002e74e97e4583a70134b61a8"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Angela Marie - free texture - purple dream - https://www.flickr.com/photos/49511010@N08/6922675229"
+
+[[item]]
+id = "92e0c7c7243efd76"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/92e0c7c7243efd76.jpg"
+sha256 = "d45149c7cc2a9591bde2b724b655301a86ac893b6a9e241dc094a161f5ae70b5"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Paul J Everett - 100 Acres IMA 02 - https://www.flickr.com/photos/paul_everett82/4802531381"
+
+[[item]]
+id = "55a3712ddac11d3c"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/55a3712ddac11d3c.jpg"
+sha256 = "b995ab49bb9b1d0d9519e5286c8d3fb612b4af0f0d8d7b2da0d26dc3871fab7a"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Tom Lianza - More Wings - https://www.flickr.com/photos/lianza/19816989283"
+
+[[item]]
+id = "b980d69375872d57"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/b980d69375872d57.jpg"
+sha256 = "1850efc85eafcf35bb69926006ad1a14ae3b32a92ad01e335ae23aa0ab5cbaff"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "abnederveld - Underwater - https://www.flickr.com/photos/abnederveld/16574488332"
+
+[[item]]
+id = "39db87963a120c2f"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/39db87963a120c2f.jpg"
+sha256 = "22f235c87250aa50edbd05a2aa00dff75d96a9b7b286896bb2055b938c489617"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Masahiro Ihara - Red Cube の向こう側 - https://www.flickr.com/photos/forever5yearsold/2807711723"
+
+[[item]]
+id = "40e21c7b1d1f15c3"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/40e21c7b1d1f15c3.jpg"
+sha256 = "3de350435926e2a9b145a40bfb91ba8fbb4325066eeeadae148df3ee52537618"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Florida Keys--Public Libraries - MM09788-14x - https://www.flickr.com/photos/keyslibraries/18154336023"
+
+[[item]]
+id = "9851e17333cc5b05"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/9851e17333cc5b05.jpg"
+sha256 = "902147754a737329c4fb8c7f9c7a0d920ed259cccd9d4604db954906f167037d"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "grassrootsgroundswell - MG BGT - https://www.flickr.com/photos/grassrootsgroundswell/14631493990"
+
+[[item]]
+id = "1737db2bcdf4563e"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/1737db2bcdf4563e.jpg"
+sha256 = "812674304def4de031497ffcdd48025f131264a7a0222ad731d8650286b5a93b"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Mike McCune - Ghost Chili Chocolate - https://www.flickr.com/photos/mccun934/4501488612"
+
+[[item]]
+id = "b8a3f2ea385e45b3"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/b8a3f2ea385e45b3.jpg"
+sha256 = "2f69797f922c3c8224ba41c720b86d8da7ee3413f56ce6f50be0a841ec5e5514"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Vince Smith - New York Taxis - https://www.flickr.com/photos/vsmithuk/3142936004"
+
+[[item]]
+id = "c2ada3543589ef59"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/c2ada3543589ef59.jpg"
+sha256 = "b7f48f3f2a543a3bb00d0e9ae53221a13bcc8a23c223724e57af434ad880ffc5"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Abulic Monkey - our rings! - https://www.flickr.com/photos/abulic_monkey/2676876889/"
+
+[[item]]
+id = "1c95483323464b46"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/1c95483323464b46.jpg"
+sha256 = "a9f123ea87dd5235a8896cad30482b228b5df1d33ec219d03bf301030ec96d62"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Heidi De Vries - Mom and Dad know I like to start the festivities early - https://www.flickr.com/photos/veritatem/13477973945"
+
+[[item]]
+id = "c278bc9bd734dbf0"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/c278bc9bd734dbf0.jpg"
+sha256 = "3d62dd434b45f0196613bc4dbc94c4ac0073d1dd2518e7daf97ed04d9750fd60"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Elias Gayles - Torture monument - https://www.flickr.com/photos/elias_daniel/15226459925"
+
+[[item]]
+id = "3796b0940178239f"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/3796b0940178239f.jpg"
+sha256 = "20987169fce7293eeb21d2d591d1f26ae757db91e2babc5dc525de921dbf5d4b"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Jeff Pearce - IMG_0626 - https://www.flickr.com/photos/jeffpearce/153954478"
+
+[[item]]
+id = "22d744e7692b783a"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/22d744e7692b783a.jpg"
+sha256 = "d28200fd9d16a62ef998ed7f107f659342878f8d52ee381535c98665b3e678eb"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Alan Levine - ds106 Radio Stack - https://www.flickr.com/photos/cogdog/5799138110"
+
+[[item]]
+id = "c709bf78da5f6c49"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/c709bf78da5f6c49.jpg"
+sha256 = "b70b0981f0ef3b51d9836e737600364f6547a8cdab951ccdd6b04c55f3774265"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Carrie Kellenberger - Taiwanese Sausage - https://www.flickr.com/photos/globetrotteri/4270906835"
+
+[[item]]
+id = "87318c6f92667332"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/87318c6f92667332.jpg"
+sha256 = "ec0ea23dfae48be912bfcb1fee535661260685f6c5f3b0a9d783c4869b2d950f"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "-fabio- - Dog cuteness - https://www.flickr.com/photos/fabio2005/192170028"
+
+[[item]]
+id = "1a8cb63559c2509d"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/1a8cb63559c2509d.jpg"
+sha256 = "eb7c91de2a146c53e077186c122845adb4483f750a67561732f3f23a55b8c28e"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Parker Knight - Cerritos College Softball Team vs Fullerton College - 269 - https://www.flickr.com/photos/rocketboom/2868763125"
+
+[[item]]
+id = "bb0b63c391a5a5bb"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/bb0b63c391a5a5bb.jpg"
+sha256 = "50578d5342ad6db0a24fc528a87683c13e25afa8770ae41c72702bfbc84632a3"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Javier Lastras - Especias para la Salsa de Tomate - https://www.flickr.com/photos/jlastras/2875636522"
+
+[[item]]
+id = "7a33d582a590086f"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/7a33d582a590086f.jpg"
+sha256 = "417c4e330b91a4bf974bf16daf6c2f513ea5e96ce5fb8436662440384a90e9c8"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Tony Alter - Double Chocolate Cheesecake - https://www.flickr.com/photos/78428166@N00/6225344058"
+
+[[item]]
+id = "555067f983daee81"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/555067f983daee81.jpg"
+sha256 = "77a19ae2b7370c94863967d8ec9790e835faf6b86e4cc3bcea9f679f7fa0beec"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Kamyar Adl - Untitled - https://www.flickr.com/photos/kamshots/9248150579/"
+
+[[item]]
+id = "cb8c4214300d4c3d"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/cb8c4214300d4c3d.jpg"
+sha256 = "26c96883b4d55a7f3f345093516b0c5816c9984bd77a02f275225f62291f3059"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Geneva Vanderzeil apairandasparediy.com - DIY Jewelled Trench by A Pair and A Spare - https://www.flickr.com/photos/66755335@N05/10117529945"
+
+[[item]]
+id = "e8c3ec1a3310ba07"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/e8c3ec1a3310ba07.jpg"
+sha256 = "b1125d0450c88c640ed445f320d656dd965ef092df3862b38643b720a7aae8b4"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Seattleye - Empty Racks - https://www.flickr.com/photos/seattleye/3024230332"
+
+[[item]]
+id = "d548e2a019b474eb"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/d548e2a019b474eb.jpg"
+sha256 = "9fc7c78ac64090a2157a5a0699ab8d120a8854594e6b7253338c739fce047030"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Richard - img_1995 - https://www.flickr.com/photos/15229508@N00/2894483830"
+
+[[item]]
+id = "92cf0a158bf72f29"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/92cf0a158bf72f29.jpg"
+sha256 = "a0a8d091b401b86863d62e3e3587055c89c3055f95369517f939b21d4388a949"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Dave Parker - Then and Now Car Show - https://www.flickr.com/photos/daveparker/9334318157"
+
+[[item]]
+id = "2e35db95ed8f1797"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/2e35db95ed8f1797.jpg"
+sha256 = "1259fdc2292b3e3c9bdb5b95f0ed5e1d866140555a9b51fc27f19f4812863094"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Manoir de la Boirie - La Boirie cachée par les pénis - https://www.flickr.com/photos/consulatdelaboirie/7263841102"
+
+[[item]]
+id = "9981302a90bd62b1"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/9981302a90bd62b1.jpg"
+sha256 = "60b8ad5709f5096e063aadddaa8505491efdfa0d09e6cc8332e5b90ff248f782"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Chris Baird - Not a Segway - https://www.flickr.com/photos/chris_j_b/14762192330"
+
+[[item]]
+id = "3e40cab2517ace8d"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/3e40cab2517ace8d.jpg"
+sha256 = "7f3149db18c646c52f4026d03474c1ed06b10ee46f4333c45153ce7d42ece125"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Shane Becker - Mike (Snack) playing drums at our would be band's first practice in Los Angeles, California - https://www.flickr.com/photos/veganstraightedge/4198222051"
+
+[[item]]
+id = "1b86796eb4cf9484"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/1b86796eb4cf9484.jpg"
+sha256 = "b5f03d4035654a07b22e454e13921028fd1b4381a63c7f5dc023bdfa0a9cc4b0"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Michael Mol - Water and leaves - https://www.flickr.com/photos/28208534@N07/7191435076"
+
+[[item]]
+id = "d9a2eaa90a597834"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/d9a2eaa90a597834.jpg"
+sha256 = "3699748402971e35f3723b06738436a35c66559f0795551b51112cad37e3fe46"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Ed - Edgar Shane - https://www.flickr.com/photos/gooseotter/17787194400"
+
+[[item]]
+id = "e7f9fe12627d47b6"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/e7f9fe12627d47b6.jpg"
+sha256 = "f3967198e5541cf22d6771c8ef408fdc08b76e6e622bcd9c9c3e613ef1070a44"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Jason Norris - Rece Davis - https://www.flickr.com/photos/jasonnorris/2693571606"
+
+[[item]]
+id = "aa6964433c4166d0"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/aa6964433c4166d0.jpg"
+sha256 = "9a8b93a6d1639220ca6295cd653dcbd79e247ca43775dbf2a59d37d93041257e"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "H.L.I.T. - The best putt-putt course on Earth - https://www.flickr.com/photos/29311691@N05/4156461677"
+
+[[item]]
+id = "61a523fb9fa663e8"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/61a523fb9fa663e8.jpg"
+sha256 = "860b53684d339a42431e8165d940c8fdee78e0de112960b7042ec3251ce3b6b0"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Laughlin Elkind - Cascadilla Creek - https://www.flickr.com/photos/wurzle/831665"
+
+[[item]]
+id = "6e787cd9ad89ef3e"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/6e787cd9ad89ef3e.jpg"
+sha256 = "51167d0797eb569c3f3d25cede4058c249eec1ef192fa98b448a1e8c55b5ad78"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Ryan Somma - Bonzai Ilex serrata - https://www.flickr.com/photos/ideonexus/5924799657"
+
+[[item]]
+id = "1c7c2dd2a26bbed3"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/1c7c2dd2a26bbed3.jpg"
+sha256 = "93c2ab21d158b8d5a4c130727f2182cb40c1dbe98fef0947a75be3892a0c8c36"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Susan Sermoneta - askance - https://www.flickr.com/photos/en321/499200758"
+
+[[item]]
+id = "626a3711b885a310"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/626a3711b885a310.jpg"
+sha256 = "1d9fa100cae5dc2402530503e7f178574eb4a9b0ce5454162674515d852a8f31"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Tom Adams - IMG_0175 - https://www.flickr.com/photos/adamspeoria/5080752761"
+
+[[item]]
+id = "50c1c4ea59a0947e"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/50c1c4ea59a0947e.jpg"
+sha256 = "6dd7959ed5d1f34aa6789ac0567a28c88d2bce62a282ae7f003e170fc892842b"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Brian Smithson - Lily? - https://www.flickr.com/photos/smithser/3838693229"
+
+[[item]]
+id = "243a91ffe8b682dd"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/243a91ffe8b682dd.jpg"
+sha256 = "182d2047c808ee5bb6cc0c6a90606c9ffd7df31c2c27c7ae43b97b75ef841095"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Maurina Rara - OMIGOD cant wait!!!!!!!! Lemon Lime Cupcakes by @snrpablo - https://www.flickr.com/photos/maurina/7186972004"
+
+[[item]]
+id = "727133f5cd7cd843"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/727133f5cd7cd843.jpg"
+sha256 = "4a40f095aca68f49db81137d9b0c39a5d46ae601923ff3ee287e370b9cdbbbbd"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Ben Abdallah Abdel Karim - Game of bowls - https://www.flickr.com/photos/karim2k/241728590"
+
+[[item]]
+id = "bc487cfc9cb945ae"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/bc487cfc9cb945ae.jpg"
+sha256 = "96d3b03d56088e2f08e0707cd4e9010d136def6a82fa4c6e62995b462a44094f"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "chinaoffseason - Shanghai Airlines - https://www.flickr.com/photos/chinaoffseason/5524034068"
+
+[[item]]
+id = "43fe46a907dcd502"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/43fe46a907dcd502.jpg"
+sha256 = "0bf60d8c13d3d639ecae730e61cf2af80fb10f9a150a693a873d8e0610085142"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Christine und Hagen Graf - Bear in Bern - https://www.flickr.com/photos/hagengraf/8076351361/"
+
+[[item]]
+id = "4044a170c523363a"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/4044a170c523363a.jpg"
+sha256 = "5ebfa1e6248b9fcd976e4fd456a292d1a071a807364e67ae2c1d803185704dea"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Alden Jewell - 1993 GMC Suburban - https://www.flickr.com/photos/autohistorian/15911175783"
+
+[[item]]
+id = "e09a02cc9e594210"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/e09a02cc9e594210.jpg"
+sha256 = "f9eb9466978dd29a455b54de2d65e90738347d2d7383cf245dd2736fc8741e66"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "WebWallpapers - Ferrari Wallpaper - https://www.flickr.com/photos/webwallpapers/3770864052"
+
+[[item]]
+id = "59a4ee908be32fe6"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/59a4ee908be32fe6.jpg"
+sha256 = "ebbc5ed028a3fd18f7780a19681a79ab62b71e8b6d65ab24b15ac4a0571ef570"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "flora.wheberson.com.br - Bromelia-imperial (Alcantarea imperialis 'rubra') - https://www.flickr.com/photos/133991786@N08/22052791246"
+
+[[item]]
+id = "7c0353b336cd0545"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/7c0353b336cd0545.jpg"
+sha256 = "5499eb07c49860cfe773707ddc6660eb46de961d2f34504860c0f09d3d181c9d"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "USAG- Humphreys - PTP Softball-U.S. Army Garrison Humphreys, South Korea -  11 October 2014 - https://www.flickr.com/photos/usaghumphreys/15359413559"
+
+[[item]]
+id = "7d7ed11c2cf4c3fc"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/7d7ed11c2cf4c3fc.jpg"
+sha256 = "748cee1ac400ba7db4207095ba451915d4ba52816b85ae5f644de24c4c1bd61a"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Wonderlane - DSC_3821 - https://www.flickr.com/photos/wonderlane/3612765631"
+
+[[item]]
+id = "0543ad6f9b0f0927"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/0543ad6f9b0f0927.jpg"
+sha256 = "c0fce6b6f26a726471a88cf343e2fab7b39babf7a80b12b71a78b3fe6ce597db"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Rasmus Zwickson - The most awesome blueberry pancakes ever! - https://www.flickr.com/photos/rasmusknutsson/4102218619"
+
+[[item]]
+id = "6027d0afd38fc539"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/6027d0afd38fc539.jpg"
+sha256 = "18e90c1318a98b4aa1745126fd0a097e4fe3a5f73390ee4f03c2dc135d57e56b"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Joe Anderson - Gas mask at Hill 62 Museum - https://www.flickr.com/photos/webbysworld/3263959083"
+
+[[item]]
+id = "edbe0e661dac4ebe"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/edbe0e661dac4ebe.jpg"
+sha256 = "371cf57bd9cd2db7a4cdcc63efb6f6e3d4ac53909113663e257be4f1c78da1e8"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "rusvaplauke - Chocolate Chai Snickerdoodles - https://www.flickr.com/photos/rusvaplauke/1349569318"
+
+[[item]]
+id = "329f259f5094b9aa"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/329f259f5094b9aa.jpg"
+sha256 = "df87513ca56a773637ec3dc7c1ddf09292b4ff36fdc97008ba97ad7fd4d827a1"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Ana Paula Finkler - sm - https://www.flickr.com/photos/anafinkler/5195609842"
+
+[[item]]
+id = "e7c0b8c9b1d1bc04"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/e7c0b8c9b1d1bc04.jpg"
+sha256 = "52a4c55cf97b3a6044c167f531c310c5e717669cc6b380323aad5997417e949f"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "blogdnd - Dog Running toward Camera - https://www.flickr.com/photos/blogdnd/3456958073"
+
+[[item]]
+id = "8c2b6a7e0e6ea902"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/8c2b6a7e0e6ea902.jpg"
+sha256 = "c1a2a2a7315e7e01e211adf1c74f6d5beb6e0315a8829d8a03ef8ea4d53b6dab"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Brad Davis, AICP - IMG_5913 - https://www.flickr.com/photos/77021165@N03/7998502688"
+
+[[item]]
+id = "c16aca722db5f8ef"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/c16aca722db5f8ef.jpg"
+sha256 = "410083c212bfd26537a48311cbf0eff16c256df2936282d09fd2ef67cb418a40"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Gemma Bardsley - 27.05.2010 - https://www.flickr.com/photos/gemb1/4650606243"
+
+[[item]]
+id = "f729e1eb3c1e6309"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/f729e1eb3c1e6309.jpg"
+sha256 = "d232553a2f7301108552b34a36376b1544d86f6c91a0634ce25838c51c884950"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Noodles and Beef - 230lbs Front, double bicep - https://www.flickr.com/photos/ekigyuu/13907515245"
+
+[[item]]
+id = "605ecfbb833a8ebd"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/605ecfbb833a8ebd.jpg"
+sha256 = "07cba6fdf4ca74c11214eaa0124d6ed02f70179a770c75098df7a40dbe6f4536"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Evan Williams - DSC_5856.JPG - https://www.flickr.com/photos/evhead/81947348/in/album-1758867/"
+
+[[item]]
+id = "5f6e5d6c4fd84327"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/5f6e5d6c4fd84327.jpg"
+sha256 = "7167fca8d0834ef00e6eb1133940c1e4536d11c1fe3ea48ad19ce7621773351c"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Jordan Fischer - Single speed tandem - https://www.flickr.com/photos/jordanfischer/6931977936/"
+
+[[item]]
+id = "3bd4f37eb9f0d9d3"
+url = "https://open-images-dataset.s3.amazonaws.com/validation/3bd4f37eb9f0d9d3.jpg"
+sha256 = "42a1c16d5d78797ed15d617924015aff92e3631789eab43d274a5b8ac7e2eefb"
+licence = "CC-BY-2.0"
+label = "clean"
+attribution = "Evo Flash - Thailand 2015 - Bangkok - https://www.flickr.com/photos/evoflash/16611993186"
