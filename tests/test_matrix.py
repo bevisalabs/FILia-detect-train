@@ -1,5 +1,5 @@
 """The matrix: component mapping, unique detections, false-alarm rates, extra engines, and the
-FILia runner (against a stand-in script that speaks `filia features --jsonl`)."""
+FILia runner (against a stand-in script that speaks `filia features --no-config --set …`)."""
 
 from __future__ import annotations
 
@@ -11,7 +11,8 @@ import sys
 import pytest
 
 from eval import matrix as M
-from eval.components import Mapper
+from eval.components import OPTIONAL_COMPONENTS, Mapper
+from features.filia_features import config_args
 
 SEV = {"FM-001": ("high", ""), "FM-013": ("low", ""), "FM-012": ("medium", ""), "FM-060": ("low", ""),
        "FM-063": ("high", ""), "FM-070": ("high", ""), "FM-090": ("medium", ""), "FN-001": ("high", ""),
@@ -106,7 +107,12 @@ def test_engine_results_enter_the_matrix(tmp_path):
 FAKE = r'''#!{py}
 import json, sys, os
 args = sys.argv[1:]
-if args and args[0] == "rules":
+for old in ("--jsonl", "--open-archives", "--time-limit", "--rules", "--models"):
+    if old in args:
+        sys.exit("unexpected argument " + old)
+if "--no-config" not in args:
+    sys.exit("--no-config missing")
+if args[:2] == ["rules", "list"]:
     print("Rulesets: test")
     print("HIGH   FM-001  Disguised")
     print("MEDIUM FM-090  Tables")
@@ -120,8 +126,10 @@ with open(out, "w") as f:
         data = open(p, "rb").read()
         rules = ["FM-001"] if b"bad" in data else []
         if b"zip" in data:
-            f.write(json.dumps({{"path": p, "inside": ["m.jpg"], "rules": ["FM-090"], "labels": {{}}}}) + "\n")
-        f.write(json.dumps({{"path": p, "inside": [], "rules": rules, "labels": {{"detected": "jpeg"}}}}) + "\n")
+            f.write(json.dumps({{"path": p, "inside": ["m.jpg"], "rules": ["FM-090"], "severity": "medium",
+                                "labels": {{}}}}) + "\n")
+        f.write(json.dumps({{"path": p, "inside": [], "rules": rules, "severity": "high" if rules else None,
+                            "labels": {{"detected": "jpeg"}}}}) + "\n")
 '''
 
 
@@ -129,7 +137,8 @@ def test_run_filia_with_stand_in(tmp_path):
     exe = tmp_path / "fake-filia"
     exe.write_text(FAKE.format(py=sys.executable))
     exe.chmod(exe.stat().st_mode | stat.S_IEXEC)
-    assert M.rule_severities(str(exe), []) == {"FM-001": ("high", "Disguised"), "FM-090": ("medium", "Tables")}
+    cfg = config_args(time_limit=10)
+    assert M.rule_severities(str(exe), cfg) == {"FM-001": ("high", "Disguised"), "FM-090": ("medium", "Tables")}
     files = []
     for i, content in enumerate([b"bad", b"ok", b"zip", b"ok"]):
         p = tmp_path / f"f{i}"
@@ -139,11 +148,46 @@ def test_run_filia_with_stand_in(tmp_path):
     crash.write_bytes(b"ok")
     files.append(str(crash))
     cache = tmp_path / "cache.jsonl"
-    res = M.run_filia(str(exe), files, cache, jobs=2, batch=2, extra=[], time_limit=10)
-    assert res[files[0]]["rules"] == ["FM-001"]
-    assert res[files[2]]["inside_rules"] == ["FM-090"]
+    res = M.run_filia(str(exe), files, cache, jobs=2, batch=2, extra=cfg, time_limit=10)
+    assert res[files[0]]["rules"] == ["FM-001"] and res[files[0]]["severity"] == "high"
+    assert res[files[2]]["inside_rules"] == ["FM-090"] and res[files[2]]["severity"] == "medium"
+    assert res[files[1]]["severity"] is None
+    sev = M.rule_severities(str(exe), cfg)
+    assert M.severity_mismatches(res, sev) == 0
+    res[files[1]]["severity"] = "low"
+    assert M.severity_mismatches(res, sev) == 1
+    res[files[1]]["severity"] = None
     assert res[str(crash)]["error"] and not res[files[1]]["error"]
     # resumable: a second run reads the cache and runs nothing
     os.remove(exe)
-    again = M.run_filia(str(exe), files, cache, jobs=2, batch=2, extra=[], time_limit=10)
+    again = M.run_filia(str(exe), files, cache, jobs=2, batch=2, extra=cfg, time_limit=10)
     assert again.keys() == res.keys()
+
+
+def test_config_args():
+    a = config_args(time_limit=120, rules=["/x/detect", 'we"ird'], models="/b.tar", models_manifest="/m.toml",
+                    sets=["inspect.scope=\"all\""])
+    assert a[0] == "--no-config"
+    sets = [a[i + 1] for i, x in enumerate(a) if x == "--set"]
+    assert sets == ["inspect.open_archives=true", "inspect.time_limit=120",
+                    'inspect.rules=["/x/detect", "we\\"ird"]', 'inspect.models="/b.tar"',
+                    'inspect.models_manifest="/m.toml"', 'inspect.scope="all"']
+    assert "inspect.open_archives=false" in config_args(open_archives=False)
+    assert not any("models_manifest" in x for x in config_args(models_manifest="/m.toml"))
+
+
+def test_optional_stego_engine(tmp_path):
+    idx = [{"path": "a.jpg", "sha256": "1", "label": 1, "family": "stego", "group": "g", "source": "s",
+            "license": "x"},
+           {"path": "b.jpg", "sha256": "2", "label": 0, "family": "clean", "group": "g", "source": "s",
+            "license": "x"}]
+    eng = tmp_path / "stego.jsonl"
+    eng.write_text(json.dumps({"path": "a.jpg", "rule": "stego:juniward", "severity": "medium"}) + "\n")
+    by_path = {r["path"]: r for r in idx}
+    by_sha = {r["sha256"]: [r] for r in idx}
+    engines = {"stego": M.read_engine("stego", eng, by_path, by_sha)}
+    res = {str(tmp_path / r["path"]): _res(str(tmp_path / r["path"])) for r in idx}
+    m, _ = M.build_matrix(idx, res, SEV, Mapper(), "medium", tmp_path, engines)
+    assert m["components"]["stego"]["stage"] == "4-model (optional)"
+    assert m["components"]["stego"]["unique_detections"] == 1
+    assert "stego" in OPTIONAL_COMPONENTS

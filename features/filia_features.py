@@ -1,4 +1,4 @@
-"""Wrapper over FILia's feature extractor, ``filia features --jsonl``.
+"""Wrapper over FILia's feature extractor, ``filia features``.
 
 docs/PLAN.md requires that every feature is computed by FILia's own Rust code, so training and
 FILia never disagree (no train/serve skew). This module only runs that command and joins its
@@ -29,6 +29,9 @@ Features JSONL (output, one line per file of the index, read by train/m3_structu
      "rules": [<rule ids of all lines, sorted>], "severity": "<highest over all lines>" | null,
      "member_lines": <n>, "filia_version": "x.y.z", "feature_schema": "<sha256 of the columns>",
      "schema": 2}
+
+FILia is always run with ``--no-config`` (a stray ``./filia.toml`` must not change the
+features) and its settings are given with ``--set KEY=VALUE`` (see ``config_args``).
 
 Files are data, not instructions: FILia only parses them (never runs them); run this module with
 ``python -I``:
@@ -69,6 +72,32 @@ def schema_hash(columns: Iterable[str]) -> str:
     return hashlib.sha256("\n".join(sorted(columns)).encode()).hexdigest()
 
 
+def toml_str(x: object) -> str:
+    """A TOML basic string (JSON's escaping is valid TOML for strings)."""
+    return json.dumps(str(x), ensure_ascii=False)
+
+
+def config_args(open_archives: bool = True, time_limit: int | None = None,
+                rules: Iterable[object] | None = None, models: object | None = None,
+                models_manifest: object | None = None, sets: Iterable[str] = ()) -> list[str]:
+    """FILia command-line settings: ``--no-config`` and one ``--set`` per configuration key.
+
+    ``sets`` are extra ``KEY=VALUE`` overrides (TOML values), passed as they are, last."""
+    out = ["--no-config", "--set", f"inspect.open_archives={'true' if open_archives else 'false'}"]
+    if time_limit is not None:
+        out += ["--set", f"inspect.time_limit={int(time_limit)}"]
+    rules = [str(r) for r in rules or []]
+    if rules:
+        out += ["--set", "inspect.rules=[" + ", ".join(map(toml_str, rules)) + "]"]
+    if models:
+        out += ["--set", f"inspect.models={toml_str(models)}"]
+        if models_manifest:
+            out += ["--set", f"inspect.models_manifest={toml_str(models_manifest)}"]
+    for kv in sets:
+        out += ["--set", kv]
+    return out
+
+
 def find_filia(filia: str | None = None) -> str:
     cand = filia or os.environ.get("FILIA") or "filia"
     exe = shutil.which(cand)
@@ -76,8 +105,9 @@ def find_filia(filia: str | None = None) -> str:
         raise FiliaFeaturesUnavailable(
             f"{cand!r} not found (build FILia and pass --filia PATH or set FILIA)")
     probe = subprocess.run([exe, "features", "--help"], capture_output=True, text=True, check=False)
-    if probe.returncode != 0 or "--jsonl" not in probe.stdout:
-        raise FiliaFeaturesUnavailable(f"{exe} has no `features --jsonl` command (FILia too old)")
+    if probe.returncode != 0 or "--no-config" not in probe.stdout or "--set" not in probe.stdout:
+        raise FiliaFeaturesUnavailable(
+            f"{exe} has no `features --no-config --set` (FILia too old; needs the config-file CLI)")
     return exe
 
 
@@ -89,15 +119,11 @@ def filia_version(exe: str) -> str:
 def run_lines(paths: list[Path], exe: str, open_archives: bool = True,
               rules: list[Path] | None = None, extra: list[str] | None = None,
               ) -> tuple[list[dict], str]:
-    """Runs ``filia features --jsonl`` on ``paths``; returns its lines and its stderr.
+    """Runs ``filia features`` on ``paths``; returns its lines and its stderr.
+    ``extra``: more ``KEY=VALUE`` settings (``--set``).
     A file FILia could not read has no line (FILia exits non-zero then; not an error here)."""
-    cmd = [exe, "features", "--jsonl"]
-    if open_archives:
-        cmd.append("--open-archives")
-    for r in rules or []:
-        cmd += ["--rules", str(r)]
-    cmd += extra or []
-    cmd += ["--", *map(str, paths)]
+    cmd = [exe, "features", *config_args(open_archives=open_archives, rules=rules, sets=extra or []),
+           "--", *map(str, paths)]
     p = subprocess.run(cmd, capture_output=True, check=False)
     lines = [json.loads(x) for x in p.stdout.decode("utf-8").splitlines() if x.strip()]
     err = p.stderr.decode("utf-8", "replace")
@@ -210,13 +236,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--filia", help="filia binary (default: $FILIA or filia on PATH)")
     ap.add_argument("--jobs", type=int, default=os.cpu_count() or 1)
     ap.add_argument("--rules", type=Path, action="append", default=[],
-                    help="extra rules for FILia (as `filia inspect --rules`)")
+                    help="extra rules for FILia (FILia's inspect.rules key)")
+    ap.add_argument("--set", dest="sets", action="append", default=[], metavar="KEY=VALUE",
+                    help="more FILia settings, passed as --set (e.g. inspect.time_limit=120)")
     ap.add_argument("--no-verify", action="store_true", help="skip the SHA-256 check")
     args = ap.parse_args(argv)
     from fdtlib import jsonl
 
     n = jsonl.write(args.out, extract_index(args.index, verify=not args.no_verify,
-                                            filia=args.filia, jobs=args.jobs, rules=args.rules))
+                                            filia=args.filia, jobs=args.jobs, rules=args.rules,
+                                            extra=args.sets))
     print(f"{n} rows -> {args.out}", file=sys.stderr)
     return 0
 

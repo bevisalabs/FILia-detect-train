@@ -5,8 +5,8 @@ families it has never seen, at a false-alarm rate a user accepts?
 
 Input (one of):
   --index  corpus index JSONL ({"path", "sha256", "label", "family", "group", "source",
-           "license"} per file); features are extracted with ``filia features --jsonl`` through
-           features/filia_features.py (``--features-out`` keeps them for the next run);
+           "license"} per file); features are extracted with ``filia features --no-config
+           --set inspect.open_archives=true`` through features/filia_features.py (``--features-out`` keeps them for the next run);
   --features  a features JSONL written by features/filia_features.py;
   --demo   synthetic rows in the same layout (a wiring test, no FILia or data needed).
 

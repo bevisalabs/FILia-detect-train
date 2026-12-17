@@ -6,7 +6,7 @@ manifest (FILia's ``models.toml`` format, role ``yara-rules``) is written for it
 ``filia models bundle --manifest`` turns both into a bundle that
 ``eval.matrix --models BUNDLE --models-manifest MANIFEST`` uses without installing anything.
 
-    uv run python -I -m eval.yara_bundle --filia /home/user/target-eval/release/filia \\
+    uv run python -I -m eval.yara_bundle --filia /home/user/target-int/release/filia \\
         --work /home/user/corpus-data/yara
 
 Default rule set: ReversingLabs YARA rules (MIT, github.com/reversinglabs/reversinglabs-yara-rules).

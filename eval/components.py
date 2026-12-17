@@ -17,8 +17,14 @@ text-rules     media/code, media/filenames                 3 regular expressions
 names          names/* (FN-…)                              3 file name rules
 yara           media/yara (FM-080)                         3 user-installed YARA rule sets
 tree-model     ids starting with ML- / FM-1xx (future)     4 tree model
+stego          extra engine results only (optional)        4 steganography model (in the model
+                                                           bundle, off by default in scans: slow)
 sandbox        extra engine results only                   5 sandbox
 =============  ==========================================  =====================================
+
+Optional components (``OPTIONAL_COMPONENTS``) are not part of a default scan; the matrix lists
+them only when their results are given (``--engine stego=FILE.jsonl``) or FILia is told to run
+them (``--set``).
 
 ``categories_from_detect`` reads the id ranges from a FILia-detect checkout; without one the
 table below (filia-media 2026.12.3, filia-names) is used.
@@ -68,8 +74,11 @@ COMPONENT_OF_CATEGORY = {
 STAGE_OF_COMPONENT = {
     "identify": "1-identify", "structure": "2-walk", "bitstream": "2-walk", "containers": "2-unpack",
     "pdf": "2-walk", "text-rules": "3-rules", "names": "3-rules", "yara": "3-rules",
-    "tree-model": "4-model", "sandbox": "5-sandbox",
+    "tree-model": "4-model", "stego": "4-model (optional)", "sandbox": "5-sandbox",
 }
+
+# Off by default in FILia's scans; evaluated only when enabled for a run.
+OPTIONAL_COMPONENTS = {"stego": "steganography model: part of the model bundle, off by default in scans (slow)"}
 
 # FILia components whose findings say "this was not fully checked" rather than "found":
 # they are reported separately (coverage), and also count as detections, as FILia does.

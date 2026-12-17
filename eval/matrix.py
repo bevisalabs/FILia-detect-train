@@ -1,6 +1,6 @@
 """Detection matrix: what each FILia component (and any extra engine) adds on the shared corpus.
 
-Runs ``filia features --jsonl`` over every file of ``corpus/index.jsonl`` (several processes
+Runs ``filia features --no-config --set …`` over every file of ``corpus/index.jsonl`` (several processes
 at once), maps every rule that fires on a file or on anything inside it to a component
 (eval/components.py), and writes:
 
@@ -12,7 +12,19 @@ at once), maps every rule that fires on a file or on anything inside it to a com
 - ``files.jsonl``: per file, its label, family and the rules/components that fired.
 
 A detection is a finding of at least ``--min-severity`` (default medium) on the file or on
-any file inside it. Severity comes from ``filia rules`` (the loaded rule sets).
+any file inside it. The severity of each rule comes from ``filia rules list`` (the loaded rule
+sets); the ``severity`` field of every ``filia features`` line (highest severity of the rules
+that fired on it) is kept per file and checked against it.
+
+FILia always runs with ``--no-config`` (a stray ``./filia.toml`` must not change results); the
+harness options become ``--set`` keys (``--time-limit`` -> ``inspect.time_limit``, ``--rules`` ->
+``inspect.rules``, ``--models``/``--models-manifest`` -> ``inspect.models``/``models_manifest``,
+archives opened unless ``--no-open-archives``); ``--set KEY=VALUE`` passes any other key.
+
+Optional components that are off by default in FILia's scans (steganography: a slow model in the
+model bundle, enabled only on request) are evaluated only when asked for: their results enter
+with ``--engine stego=FILE.jsonl`` (component ``stego``), or, once FILia runs them itself, with
+the ``--set`` key that turns them on.
 
 Extra engines (ClamAV, the sandbox, a model run outside FILia) enter the same matrix with
 ``--engine NAME=FILE.jsonl``; each line is one finding or one "inspected" mark:
@@ -23,7 +35,7 @@ Extra engines (ClamAV, the sandbox, a model run outside FILia) enter the same ma
 
 ``rule`` defaults to the engine name, ``severity`` to high, ``component`` to the engine name.
 
-    uv run python -I -m eval.matrix --filia /home/user/target-eval/release/filia \\
+    uv run python -I -m eval.matrix --filia /home/user/target-int/release/filia \\
         --index /home/user/corpus-data/corpus/index.jsonl --out /home/user/corpus-data/results/run1
 """
 
@@ -43,6 +55,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 from eval.components import COVERAGE_RULES, STAGE_OF_COMPONENT, Mapper, categories_from_detect
+from features.filia_features import config_args
 
 SEVERITIES = {"info": 0, "low": 1, "medium": 2, "high": 3}
 PER = 100_000
@@ -71,9 +84,10 @@ def read_index(path: Path) -> list[dict]:
 _RULE_LINE = re.compile(r"^\s*(HIGH|MEDIUM|LOW|INFO)\s+([A-Z]+-\d+)\s+(.*)$")
 
 
-def rule_severities(filia: str, rules: list[str]) -> dict[str, tuple[str, str]]:
-    """Rule id -> (severity, title), as ``filia rules`` lists the loaded rule sets."""
-    cmd = [filia, "rules"] + [x for r in rules for x in ("--rules", r)]
+def rule_severities(filia: str, config: list[str]) -> dict[str, tuple[str, str]]:
+    """Rule id -> (severity, title), as ``filia rules list`` lists the loaded rule sets.
+    ``config``: the same ``--no-config --set …`` arguments as the features run."""
+    cmd = [filia, "rules", "list", *config]
     out = subprocess.run(cmd, capture_output=True, text=True, check=True,
                          env=dict(os.environ, NO_COLOR="1")).stdout
     sev = {}
@@ -82,7 +96,7 @@ def rule_severities(filia: str, rules: list[str]) -> dict[str, tuple[str, str]]:
         if m:
             sev[m.group(2)] = (m.group(1).lower(), m.group(3).strip())
     if not sev:
-        raise RuntimeError("`filia rules` listed no rules")
+        raise RuntimeError("`filia rules list` listed no rules")
     return sev
 
 
@@ -94,7 +108,7 @@ def _run_batch(filia: str, files: list[str], extra: list[str], timeout: int) -> 
     with tempfile.NamedTemporaryFile(suffix=".jsonl", delete=False) as tf:
         out = tf.name
     try:
-        cmd = [filia, "features", "--jsonl", *extra, "-o", out, "--", *files]
+        cmd = [filia, "features", *extra, "-o", out, "--", *files]
         p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
                            errors="replace")
         lines = []
@@ -121,7 +135,8 @@ def _run_batch(filia: str, files: list[str], extra: list[str], timeout: int) -> 
 
 def run_filia(filia: str, files: list[str], cache: Path, jobs: int, batch: int, extra: list[str],
               time_limit: int) -> dict[str, dict]:
-    """Per absolute path: {"rules": set, "inside_rules": set, "labels": dict, "error": str|None}.
+    """Per absolute path: {"rules": set, "inside_rules": set, "labels": dict, "severity": str|None,
+    "error": str|None} ("severity": highest ``severity`` of the file's lines and those inside it).
 
     Completed results are appended to ``cache`` (JSONL), so an interrupted run resumes."""
     def stamp(p: str) -> list[int]:
@@ -153,11 +168,14 @@ def run_filia(filia: str, files: list[str], cache: Path, jobs: int, batch: int, 
 
     def summarise(lines: list[dict], problems: dict[str, str], fl: list[str]) -> list[dict]:
         per = {f: {"path": f, "rules": set(), "inside_rules": set(), "labels": {}, "inside": 0,
-                   "error": problems.get(f)} for f in fl}
+                   "severity": None, "error": problems.get(f)} for f in fl}
         for x in lines:
             r = per.get(x["path"])
             if r is None:
                 continue
+            s = x.get("severity")
+            if s in SEVERITIES and (r["severity"] is None or SEVERITIES[s] > SEVERITIES[r["severity"]]):
+                r["severity"] = s
             if x.get("inside"):
                 r["inside_rules"].update(x.get("rules", []))
                 r["inside"] += 1
@@ -197,9 +215,23 @@ def yara_active(filia: str, extra: list[str], files: list[str]) -> bool:
     probe = next((f for f in files if os.path.isfile(f)), None)
     if probe is None:
         return False
-    p = subprocess.run([filia, "features", "--jsonl", *extra, "-o", os.devnull, "--", probe],
+    p = subprocess.run([filia, "features", *extra, "-o", os.devnull, "--", probe],
                        capture_output=True, text=True, errors="replace")
     return "YARA: rule sets" in p.stderr
+
+
+def severity_mismatches(results: dict[str, dict], sev: dict[str, tuple[str, str]]) -> int:
+    """Files whose highest line ``severity`` (from ``filia features``) differs from the highest
+    severity of their rules as ``filia rules list`` gives it (should be 0)."""
+    n = 0
+    for r in results.values():
+        if r.get("error") or "severity" not in r:
+            continue
+        ranks = [SEVERITIES[sev[x][0]] for x in set(r["rules"]) | set(r["inside_rules"]) if x in sev]
+        want = max(ranks) if ranks else None
+        got = SEVERITIES.get(r["severity"]) if r["severity"] else None
+        n += want != got
+    return n
 
 
 # ------------------------------------------------------------------ extra engines
@@ -415,10 +447,11 @@ def bets_markdown(m: dict) -> list[str]:
                  f"{b['false_alarms']} of {c['clean']:,} clean files ({_fa(b['false_alarms_per_100k'])} per 100k, "
                  f"95% upper bound {_ci_upper_per_100k(b['false_alarms'], c['clean'])}).")
     L.append("")
-    L.append("### YARA / ClamAV, sandbox, tree model")
+    L.append("### YARA / ClamAV, sandbox, tree model, steganography")
     L.append("")
     for comp, what in [("yara", "YARA rule sets (FM-080)"), ("clamav", "ClamAV (extra engine)"),
-                       ("sandbox", "sandbox (extra engine)"), ("tree-model", "tree model")]:
+                       ("sandbox", "sandbox (extra engine)"), ("tree-model", "tree model"),
+                       ("stego", "steganography model (optional, off by default in scans)")]:
         v = comps.get(comp)
         if v:
             L.append(f"- {what}: {v['detections']} bad files, **{v['unique_detections']} unique**, "
@@ -456,6 +489,9 @@ def to_markdown(m: dict, title: str, run_info: dict) -> str:
     f = m["filia"]
     L.append(f"Not inspected by FILia (no result, crash or timeout): **{f['not_inspected']}**; "
              f"content type not identified: {f['type_not_identified']}.")
+    if f.get("severity_mismatches"):
+        L.append(f"- files whose `filia features` line severity differs from `filia rules list`: "
+                 f"{f['severity_mismatches']}")
     for rid, v in f["coverage_findings"].items():
         L.append(f"- {rid} ({v['why']}): {v['bad']} bad, {v['clean']} clean files")
     for name, v in m["engines"].items():
@@ -513,12 +549,14 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--index", type=Path, required=True)
     ap.add_argument("--corpus", type=Path, help="folder the index paths are relative to (default: the index's folder)")
     ap.add_argument("--out", type=Path, required=True, help="results folder (outside the repository)")
-    ap.add_argument("--rules", action="append", default=[], help="passed to filia as --rules (repeatable)")
+    ap.add_argument("--rules", action="append", default=[], help="more rules: FILia's inspect.rules (repeatable)")
     ap.add_argument("--detect", type=Path, help="FILia-detect checkout: read the category id ranges from it")
-    ap.add_argument("--models", help="passed to filia as --models (YARA rule sets, models)")
-    ap.add_argument("--models-manifest", help="passed to filia as --models-manifest")
-    ap.add_argument("--no-open-archives", action="store_true", help="do not pass --open-archives")
-    ap.add_argument("--time-limit", type=int, default=120, help="filia --time-limit per file (s)")
+    ap.add_argument("--models", help="model bundle or folder: FILia's inspect.models (YARA rule sets, models)")
+    ap.add_argument("--models-manifest", help="FILia's inspect.models_manifest (with --models)")
+    ap.add_argument("--no-open-archives", action="store_true", help="inspect.open_archives=false")
+    ap.add_argument("--time-limit", type=int, default=120, help="FILia's inspect.time_limit per file (s)")
+    ap.add_argument("--set", dest="sets", action="append", default=[], metavar="KEY=VALUE",
+                    help="any other FILia setting, passed as --set (e.g. to enable an optional component)")
     ap.add_argument("--min-severity", default="medium", choices=list(SEVERITIES))
     ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2)))
     ap.add_argument("--batch", type=int, default=64)
@@ -533,24 +571,21 @@ def main(argv: list[str] | None = None) -> int:
     if a.sources:
         index = [r for r in index if r["source"] in a.sources]
     cache = a.out / "filia-results.jsonl"
-    extra = ["--time-limit", str(a.time_limit)]
-    if not a.no_open_archives:
-        extra.append("--open-archives")
-    for r in a.rules:
-        extra += ["--rules", r]
-    if a.models:
-        extra += ["--models", a.models]
-        if a.models_manifest:
-            extra += ["--models-manifest", a.models_manifest]
+    extra = config_args(open_archives=not a.no_open_archives, time_limit=a.time_limit, rules=a.rules,
+                        models=a.models, models_manifest=a.models_manifest, sets=a.sets)
     if not a.filia:
         ap.error("--filia is required")
-    # the cache holds FILia's results for these arguments only
+    # the cache holds FILia's results for this binary (path, size, mtime, version) and these
+    # arguments only; a rebuilt binary or other settings need a new --out
     stamp = a.out / "run-args.json"
-    want = {"filia": os.path.realpath(a.filia), "args": extra}
+    fst = os.stat(a.filia)
+    version = subprocess.run([a.filia, "--version"], capture_output=True, text=True).stdout.strip()
+    want = {"filia": os.path.realpath(a.filia), "filia_binary": [fst.st_size, fst.st_mtime_ns],
+            "filia_version": version, "args": extra}
     if stamp.exists() and json.loads(stamp.read_text()) != want and cache.exists():
         ap.error(f"{a.out} holds results of another FILia or other arguments; use a new --out")
     stamp.write_text(json.dumps(want))
-    sev = rule_severities(a.filia, a.rules)
+    sev = rule_severities(a.filia, extra)
     files = [str(corpus / r["path"]) for r in index]
     missing = [f for f in files if not os.path.isfile(f)]
     if missing:
@@ -571,7 +606,9 @@ def main(argv: list[str] | None = None) -> int:
     if yara_active(a.filia, extra, files):
         active.append("yara")
     m, per_file = build_matrix(index, results, sev, mapper, a.min_severity, corpus, engines, active)
-    version = subprocess.run([a.filia, "--version"], capture_output=True, text=True).stdout.strip()
+    m["filia"]["severity_mismatches"] = severity_mismatches(results, sev)
+    if m["filia"]["severity_mismatches"]:
+        log(f"{m['filia']['severity_mismatches']} files: line severity differs from `filia rules list`")
     m["run"] = {"filia": version, "filia_path": a.filia, "args": extra, "jobs": a.jobs,
                 "seconds_this_run": round(elapsed), "index": str(a.index),
                 "date": time.strftime("%Y-%m-%d")}
