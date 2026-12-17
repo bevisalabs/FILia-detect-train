@@ -3,6 +3,9 @@
 Detection rules and model training for [FILia](https://github.com/mrwiora/FILia)'s offline
 analysis of suspicious file names and media content.
 
+- `docs/ARCHITECTURE.md` – binding rules, pipeline and key decisions
+- `TESTING.md` – every test, with commands and expected results (evaluation corpus, AWS benchmark)
+- `AGENTS.md` – guidance for AI agents
 - `docs/PLAN.md` – training plan for the optional CPU-only models
 - `docs/AWS-TRAINING.md` – runbook for training on AWS (Spot GPU in eu-north-1), instance choice and costs
 - `docs/AGENT-TRAINING-INSTRUCTIONS.md` – step-by-step instructions for an LLM agent that runs the whole AWS training on its own (budget, safety rules, report format, required permissions)
