@@ -2,19 +2,24 @@
 
 Status: 2026-12-17. Prices change daily. Re-check them before a big campaign (see "Sources").
 
-Only **M6, the JPEG steganalysis CNN**, needs a GPU. M1–M5 (n-gram logistic regression and
-LightGBM trees) train in seconds to minutes on a laptop CPU (`train/m1_names.py`,
-`train/m3_structure.py`; the demos run in 33 s and 4 s on 4 vCPUs). Don't rent a GPU for them.
+Only **M6, the JPEG steganalysis CNN**, really needs a GPU. M1–M5 (n-gram logistic regression
+and LightGBM trees) train in seconds to minutes on a CPU (`train/m1_names.py`,
+`train/m3_structure.py`; the demos run in 33 s and 4 s on 4 vCPUs). They can run on a laptop, or
+on the GPU instance after M6 in the same session (`FDT_EXTRA_MODELS`, see step 4.3), which adds
+only minutes to the bill.
+
+All models are trained on a GPU or a big CPU box but must **run efficiently on a normal CPU**
+inside FILia. How that is tested is in [`CPU-INFERENCE-TEST-PLAN.md`](CPU-INFERENCE-TEST-PLAN.md).
 
 ## TL;DR
 
 | | Choice | Why |
 |---|---|---|
-| GPU instance | **g5.xlarge** (1× A10G 24 GB, 4 vCPU, 16 GiB), **Spot**, falling back to g6.xlarge | EfficientNet-B0 training is limited by memory bandwidth. The A10G has 600 GB/s, the L4 300 GB/s, so the A10G finishes a run in about 60% of the L4's time for only about 25% more per hour. The cheapest size is enough because the GPU box does no CPU work. |
-| Region | **eu-central-1 (Frankfurt)** for Spot, us-east-1 for on-demand | On 2026-12-17 Frankfurt Spot was 40–63% below on-demand. us-east-1 GPU Spot was only 4–32% below on-demand, and its on-demand prices are about 20% lower than Frankfurt's. |
-| Prep instance | **c7a.16xlarge Spot** (64 physical cores), or a laptop for 256² datasets | Stego embedding is the only heavy CPU step. About 1 h on 64 cores for 100k covers at 512², for about US$1–1.5. |
-| Cost per M6 run (256² tiles, 25 epochs, 100k covers × 4 classes) | **≈ US$2–3.5 Spot (Frankfurt)**, ≈ US$4.2 on-demand (us-east-1) | ≈ 4.1 GPU-h *(estimate)* |
-| Tuning campaign (5–10 runs at 256² + 1 final run at 512², prep, storage) | **≈ US$23–54 Spot (Frankfurt)**, ≈ US$43–70 on-demand (us-east-1) | Details below |
+| Region | **eu-north-1 (Stockholm)** | Cheapest of the regions checked. On 2026-12-17 its on-demand prices were 15% below Frankfurt and only 6% above us-east-1, and its GPU Spot prices were 46–63% below on-demand in every zone (Frankfurt's ranged more widely, us-east-1's were only 4–32% off). g5, g6, g6e and c7a are all offered there. |
+| GPU instance | **g5.xlarge** (1× A10G 24 GB, 4 vCPU, 16 GiB), **Spot**, falling back to g6.xlarge | EfficientNet-B0 training is limited by memory bandwidth. The A10G (600 GB/s) finishes a run in about 60% of the L4's (300 GB/s) time. In Stockholm a g6.xlarge Spot run costs about the same as a g5.xlarge one, but takes 7 h instead of 4 h. The cheapest size is enough because the GPU box does no data preparation. |
+| Prep instance | **c7a.16xlarge Spot** (64 physical cores), or a laptop for 256² datasets | Stego embedding is the only heavy CPU step. About 1 h on 64 cores for 100k covers at 512², for about US$1. |
+| Cost per M6 run (256² tiles, 25 epochs, 100k covers × 4 classes) | **≈ US$2.5–2.6 Spot (€2.4)**, ≈ US$4.4 on-demand | ≈ 4.1 GPU-h *(estimate)* |
+| Tuning campaign (5–10 runs at 256² + 1 final run at 512², prep, storage) | **≈ US$25–40 Spot (€23–38)**, ≈ US$44–70 on-demand | Details below |
 
 The plan's old estimate was US$15–40 per run on A100/L40S. Separating the stages and using a
 smaller GPU brings that down by roughly 5×.
@@ -22,7 +27,7 @@ smaller GPU brings that down by roughly 5×.
 ## Architecture: two stages, one bucket
 
 ```
- laptop or CPU Spot (c7a.16xlarge)                     GPU Spot (g5.xlarge)
+ laptop or CPU Spot (c7a.16xlarge)          GPU Spot (g5.xlarge), all in eu-north-1
  ┌──────────────────────────────────┐                  ┌───────────────────────────────────┐
  │ prep/run_prep.sh                 │                  │ train/run_train.sh                │
  │  fetch   manifests → verify sha256│                  │  s3 sync shards → local NVMe      │
@@ -69,6 +74,7 @@ smaller GPU brings that down by roughly 5×.
 | `train/run_train.sh` | GPU | on-box entry: NVMe, data sync, Spot watcher, power-off |
 | `train/m1_names.py`, `train/m3_structure.py` | CPU | CPU-only M1/M3 baselines with leave-one-family-out |
 | `export/onnx_export.py` | GPU/CPU | ONNX (IDCT inside the graph), onnxruntime check, model card |
+| `eval/cpu_bench.py` | CPU | CPU speed + detection quality of exported models and int8 variants ([test plan](CPU-INFERENCE-TEST-PLAN.md)) |
 | `features/filia_features.py` | – | contract for `filia features --jsonl` (**placeholder**: not in FILia yet) |
 | `aws/setup_account.sh` | once | bucket, IAM role scoped to the bucket prefix, quota check |
 | `aws/launch_prep.sh`, `aws/launch_train.sh` | laptop | launch + watch + relaunch on Spot interruption |
@@ -166,6 +172,19 @@ uv run python -I -m train.m6_jpeg_stego --data /tmp/fdt/datasets/smoke --run-dir
      `tmux` or `nohup` if you want auto-relaunch while your laptop sleeps.
    - Several runs can go in parallel (one launcher each), up to your vCPU quota.
 
+3. **CPU models on the same instance (optional).** M1 and M3 need no GPU, but they can run on
+   the GPU box after M6, so one session trains everything:
+
+   ```bash
+   FDT_RUN_ID=all-r1 FDT_EXTRA_MODELS="m1_names m3_structure" aws/launch_train.sh
+   ```
+
+   For each model the box looks for `s3://$FDT_BUCKET/$FDT_PREFIX/features/<model>.jsonl`. If
+   it is there, the model trains on it and its results go to `runs/<id>/<model>/`. If not, the
+   model is skipped with a log line (until `filia features --jsonl` exists, upload JSONL in the
+   format of `features/filia_features.py`). Use `FDT_EXTRA_MODELS_DEMO=1` to train on the built-in
+   demo data instead, as a wiring test. They add minutes, i.e. a few cents, to a run.
+
 ### 5. Collect results
 
 ```bash
@@ -197,32 +216,46 @@ aws/cleanup.sh --delete-ckpt   # drop checkpoints of finished runs (≈ 50 MB ea
 
 ### Prices (USD per hour, Linux, collected 2026-12-17)
 
-| Instance | GPU (memory, bandwidth) | vCPU / RAM | us-east-1 on-demand | us-east-1 Spot | eu-central-1 on-demand | eu-central-1 Spot |
-|---|---|---|---|---|---|---|
-| **g5.xlarge** | A10G (24 GB, 600 GB/s) | 4 / 16 GiB | 1.006 | 0.68–0.96 (Vantage: 0.859) | 1.258 | **0.47–0.75** |
-| g5.2xlarge | A10G | 8 / 32 GiB | 1.212 | 0.956 | 1.516 | 0.67–1.18 |
-| g6.xlarge | L4 (24 GB, 300 GB/s) | 4 / 16 GiB | 0.805 | 0.70–0.80 (Vantage: 0.756) | 1.006 | 0.565–0.60 |
-| g6.2xlarge | L4 | 8 / 32 GiB | 0.978 | 0.825 | 1.223 | 0.73–0.86 |
-| g6e.xlarge | L40S (48 GB, 864 GB/s) | 4 / 32 GiB | 1.861 | 1.52–1.86 | 2.327 | 1.38 (1 AZ), else = on-demand |
-| p4d.24xlarge | 8× A100 40 GB | 96 | 21.958 | 14.645 | not checked | not checked |
-| p5.48xlarge | 8× H100 | 192 | 55.040 | 27.931 | not checked | not checked |
-| **c7a.16xlarge** (prep) | – | 64 / 128 GiB | 3.285 | 0.91–1.22 | 3.748 | **1.04–1.22** |
-| c7i.16xlarge (prep) | – | 64 / 128 GiB | 2.856 | 1.287 | not checked | not checked |
+**eu-north-1 (Stockholm), the default region:**
 
-Spot ranges are the current price per availability zone. The AWS Spot Advisor interruption
-bands (via DoiT):
+| Instance | GPU (memory, bandwidth) | vCPU / RAM | On-demand | Spot per AZ | Spot interruption band |
+|---|---|---|---|---|---|
+| **g5.xlarge** | A10G (24 GB, 600 GB/s) | 4 / 16 GiB | 1.067 | **0.562 (1b), 0.573 (1c)** | > 20% |
+| g5.2xlarge | A10G | 8 / 32 GiB | 1.286 | 0.610 (1c), 0.650 (1b) | > 20% |
+| g6.xlarge | L4 (24 GB, 300 GB/s) | 4 / 16 GiB | 0.854 | 0.320 (1b), 0.412 (1a) | > 20% |
+| g6.2xlarge | L4 | 8 / 32 GiB | 1.037 | 0.329 (1b), 0.406 (1a) | 15–20% |
+| g6e.xlarge | L40S (48 GB, 864 GB/s) | 4 / 32 GiB | 1.974 | 0.958 (1a), 1.118 (1b) | > 20% |
+| **c7a.16xlarge** (prep) | – | 64 / 128 GiB | 3.516 | **0.714 (1a), 0.771 (1c), 0.934 (1b)** | 5–10% |
 
-- us-east-1: > 20% for g5.xlarge, g6.xlarge and g6e.xlarge.
-- eu-central-1: 15–20% for g5.xlarge, < 5% for g6.xlarge, > 20% for g6e.xlarge.
+g5 is offered in eu-north-1b and 1c only, g6 and g6e in 1a and 1b. List subnets in all three AZs
+(`FDT_SUBNET_IDS`) so the launcher can use whichever has capacity. p4d/p5 were not checked in
+Stockholm; they are overkill anyway (see below).
+
+**For comparison (same day):**
+
+| Instance | us-east-1 on-demand | us-east-1 Spot | eu-central-1 on-demand | eu-central-1 Spot |
+|---|---|---|---|---|
+| g5.xlarge | 1.006 | 0.68–0.96 | 1.258 | 0.47–0.75 |
+| g5.2xlarge | 1.212 | 0.956 | 1.516 | 0.67–1.18 |
+| g6.xlarge | 0.805 | 0.70–0.80 | 1.006 | 0.565–0.60 |
+| g6.2xlarge | 0.978 | 0.825 | 1.223 | 0.73–0.86 |
+| g6e.xlarge | 1.861 | 1.52–1.86 | 2.327 | 1.38 (1 AZ), else = on-demand |
+| p4d.24xlarge (8× A100 40 GB) | 21.958 | 14.645 | not checked | not checked |
+| p5.48xlarge (8× H100) | 55.040 | 27.931 | not checked | not checked |
+| c7a.16xlarge | 3.285 | 0.91–1.22 | 3.748 | 1.04–1.22 |
+
+Stockholm's on-demand prices are about 15% below Frankfurt's and about 6% above us-east-1's. Its
+GPU Spot prices are low and steady across zones. Frankfurt's best zone is sometimes cheaper for
+g5.xlarge but its other zones cost up to 0.75, and us-east-1 GPU Spot was only 4–32% below on-demand.
 
 | Other costs | Price | Note |
 |---|---|---|
-| S3 Standard storage | US$0.023/GB-month (us-east-1); ≈ US$0.0245 (eu-central-1, **not re-verified**) | datasets ≈ 11 GB (256²) / ≈ 40 GB (512²) per 100k covers (measured shard size, scaled) |
+| S3 Standard storage | about US$0.023–0.026/GB-month (us-east-1: 0.023 verified; eu-north-1 **not re-verified**) | datasets ≈ 11 GB (256²) / ≈ 40 GB (512²) per 100k covers (measured shard size, scaled) |
 | S3 → EC2, same region | **free** | AWS S3 pricing page |
-| Internet egress | first 100 GB/month free, then US$0.09/GB | results are < 100 MB per run |
+| Internet egress | first 100 GB/month free, then about US$0.09/GB | results are < 100 MB per run |
 | S3 requests | PUT US$0.005/1k, GET US$0.0004/1k | ≈ 200 shards: negligible |
-| EBS gp3 root | ≈ US$0.08/GB-month (us-east-1, **not re-verified**) | 120 GB for 5 h ≈ US$0.07 |
-| Pulling Open Images from `open-images-dataset` | free for us (public bucket, data into EC2 is free) | |
+| EBS gp3 root | ≈ US$0.08/GB-month (**not re-verified**) | 120 GB for 5 h ≈ US$0.07 |
+| Pulling Open Images from `open-images-dataset` (us-east-1 bucket) | ≈ US$0.09/GB inter-region, paid by the bucket owner, not by us; downloads run on the prep box | |
 
 ### Throughput estimate: EfficientNet-B0, AMP, 1 channel *(estimates, not measured here)*
 
@@ -251,41 +284,43 @@ boot, `uv sync` and data sync.
 ### Cost per run and per campaign *(estimates)*
 
 These use the GPU-h above plus 0.25 h overhead. Spot adds +10% for redone work after
-interruptions. Euro figures use the ECB rate of 15 Dec 2026 (1 € = US$1.0733).
+interruptions. Euro figures use the ECB rate of 15 Dec 2026 (1 € = US$1.0733). Prices are
+eu-north-1 unless a column says otherwise.
 
 **256² tiles, one run:**
 
-| Instance | Hours | us-east-1 on-demand | us-east-1 Spot | eu-central-1 on-demand | eu-central-1 Spot |
+| Instance | Hours | On-demand | **Spot** | Frankfurt Spot | us-east-1 on-demand |
 |---|---|---|---|---|---|
-| **g5.xlarge** | 4.1 | $4.16 (€3.88) | $3.11–3.91 | $5.20 (€4.85) | **$2.12–3.41 (€1.97–3.18)** |
-| g6.xlarge | 7.0 | $5.66 (€5.27) | $5.45–6.22 ¹ | $7.07 (€6.58) | $4.37–4.64 (€4.07–4.32) |
-| g6e.xlarge | 2.8 | $5.16 (€4.81) | $4.65–5.68 ¹ | $6.46 (€6.02) | $4.22–7.10 |
-
-¹ us-east-1 GPU Spot is barely below on-demand today. With the interruption overhead it can cost
-more than on-demand, so there use on-demand or go to Frankfurt.
+| **g5.xlarge** | 4.1 | $4.37 (€4.08) | **$2.54–2.58 (€2.36–2.41)** | $2.12–3.41 | $4.16 |
+| g6.xlarge | 7.0 | $5.98 (€5.57) | $2.46–3.17 (€2.30–2.95) | $4.37–4.64 | $5.66 |
+| g6e.xlarge | 2.8 | $5.53 (€5.15) | $2.95–3.44 (€2.75–3.21) | $4.22–7.10 | $5.16 |
 
 **512² tiles, one run:**
 
-| Instance | Hours | us-east-1 on-demand | us-east-1 Spot | eu-central-1 on-demand | eu-central-1 Spot |
+| Instance | Hours | On-demand | **Spot** | Frankfurt Spot | us-east-1 on-demand |
 |---|---|---|---|---|---|
-| **g5.xlarge** | 15.7 | $15.78 (€14.70) | $11.80–14.82 | $19.73 (€18.38) | **$8.04–12.94 (€7.49–12.05)** |
-| g6.xlarge | 26.7 | $21.50 | $20.71–23.65 | $26.87 | $16.60–17.63 |
-| g6e.xlarge | 10.5 | $19.61 | $17.64–21.57 | $24.52 | $16.03–26.97 |
+| **g5.xlarge** | 15.7 | $16.75 (€15.61) | **$9.71–9.89 (€9.05–9.22)** | $8.04–12.94 | $15.78 |
+| g6.xlarge | 26.7 | $22.79 (€21.23) | $9.40–12.09 (€8.75–11.27) | $16.60–17.63 | $21.50 |
+| g6e.xlarge | 10.5 | $20.73 (€19.31) | $11.07–12.91 (€10.31–12.03) | $16.03–26.97 | $19.61 |
 
 At 512², raise `FDT_TRAIN_MAX_HOURS` to about 20 (or 30 for g6) so the safety shutdown does not
 stop the run. A run interrupted that way resumes from its checkpoint if relaunched with the same
 `FDT_RUN_ID`.
 
-**Campaigns on g5.xlarge:**
+**Campaigns on g5.xlarge in eu-north-1:**
 
-| Campaign | eu-central-1 Spot | us-east-1 on-demand |
+| Campaign | Spot | On-demand |
 |---|---|---|
-| 5 runs at 256² | $11–17 (€10–16) | $21 (€19) |
-| 10 runs at 256² | $21–34 (€20–32) | $42 (€39) |
-| + 1 final run at 512² | + $8–13 | + $16 |
-| + prep: c7a.16xlarge, about 1 h for 256², about 1.5 h for 512² (100k covers) | + $2–4 | + $5–9 (on-demand c7a) |
-| + S3, about 55 GB for 1–2 months | + $1.5–3 | + $1.3–2.6 |
-| **Total, a realistic tuning campaign (5–10 runs + final)** | **≈ US$23–54 (€21–50)** | **≈ US$43–70 (€40–65)** |
+| 5 runs at 256² | $12.7–12.9 (€12) | $22 (€20) |
+| 10 runs at 256² | $25.4–25.8 (€24) | $44 (€41) |
+| + 1 final run at 512² | + $10 | + $17 |
+| + prep: c7a.16xlarge, about 1 h for 256², about 1.5 h for 512² (100k covers) | + $1–2 | + $4–7 |
+| + S3, about 55 GB for 1–2 months | + $1.3–3 | + $1.3–3 |
+| **Total, a realistic tuning campaign (5–10 runs + final)** | **≈ US$25–40 (€23–38)** | **≈ US$44–70 (€41–66)** |
+
+The same campaign was ≈ US$23–54 on Frankfurt Spot and ≈ US$43–70 on us-east-1 on-demand: Stockholm
+is about as cheap at the low end and has a clearly lower upper bound, because its Spot prices
+are steadier across zones.
 
 For comparison, p4d and p5 are overkill:
 
@@ -300,20 +335,23 @@ For comparison, p4d and p5 are overkill:
 
 ### Why g5.xlarge, and when to pick something else
 
-- **Value.** On these estimates a g5.xlarge run costs 25–40% less than a g6.xlarge run at both
-  tile sizes, and 20–50% less than a g6e.xlarge run. The L4's low price per hour does not make up
-  for half the memory bandwidth on this model.
+- **Value.** In Stockholm, g5.xlarge and g6.xlarge Spot cost about the same per run (the L4's
+  half memory bandwidth is offset by its low Spot price there), and g6e.xlarge costs 15–35% more.
+  g5.xlarge wins on time: a 256² run takes ≈ 4 h instead of ≈ 7 h, so it is exposed to fewer
+  Spot interruptions, and its price is the same in both of its zones. g6.xlarge on-demand would
+  cost ≈ 35% more than g5.xlarge on-demand.
 - **Smallest size.** The `.xlarge` size (4 vCPU) is enough because preprocessing happens before
   the GPU stage. The `2xlarge` sizes cost 20% more for no speed gain. They are in the fallback
   list only for capacity.
-- **Fallback order** in `FDT_TRAIN_INSTANCE_TYPES`: `g5.xlarge g6.xlarge g5.2xlarge g6.2xlarge`.
-  g6.xlarge in Frankfurt has the lowest interruption band (< 5%). Pick it first if g5 is
-  interrupted often.
+- **Fallback order** in `FDT_TRAIN_INSTANCE_TYPES`: `g5.xlarge g6.xlarge g6.2xlarge g5.2xlarge`.
+  In Stockholm g6.2xlarge Spot (0.33–0.41) is cheaper than g5.2xlarge Spot and has the lowest
+  interruption band of the GPU types (15–20%), so it comes before g5.2xlarge. If the benchmark
+  in step 4.1 shows the L4 closer to the A10G than estimated, put g6.xlarge first.
 - **g6e.xlarge (L40S)** gives the fastest results (≈ 2.8 h at 256², ≈ 10.5 h at 512²) for about
   1.5–2× the money. Use it for the final 512² run if a result by tomorrow morning matters.
 - **Re-check prices** in the Vantage and DoiT tables below and with
   `aws ec2 describe-spot-price-history --instance-types g5.xlarge g6.xlarge --product-descriptions Linux/UNIX --start-time $(date -u +%FT%T)`.
-  Spot prices move, and a Frankfurt price at 40–60% off today may not hold.
+  Spot prices move, and today's 46–63% discount in Stockholm may not hold.
 
 ### Measured here (4-vCPU sandbox, no GPU)
 
@@ -332,15 +370,16 @@ For comparison, p4d and p5 are overkill:
 - On-demand and Spot prices, us-east-1: Vantage, `instances.vantage.sh/aws/ec2/<type>`
   (g5.xlarge, g5.2xlarge, g6.xlarge, g6.2xlarge, g6e.xlarge, p4d.24xlarge, p5.48xlarge,
   c7a.16xlarge, c7i.16xlarge). Pages show "Updated 12/12/2026"–"12/17/2026".
-- Spot price per AZ, interruption bands, eu-central-1 on-demand: DoiT, `www.doit.com/compute/spot/<region>/<type>`.
-  The pages give no date; read 2026-12-17.
+- Spot price per AZ, interruption bands, eu-north-1 and eu-central-1 on-demand: DoiT,
+  `www.doit.com/compute/spot/<region>/<type>` (eu-north-1: g5.xlarge, g5.2xlarge, g6.xlarge,
+  g6.2xlarge, g6e.xlarge, c7a.16xlarge). The pages give no date; read 2026-12-17.
 - AWS's own price endpoints (`b0.p.awsstatic.com` price-list JSON, `website.spot.ec2.aws.a2z.com`)
   were **blocked by this sandbox's network policy**, so the figures above are from these
   third-party trackers, which mirror the AWS Price List API.
 - S3: `aws.amazon.com/s3/pricing/`. Same-region transfer is free and the first 100 GB of egress
   is free; the storage table did not render. The US$0.023/GB-month figure comes from CloudZero,
-  "S3 pricing" (updated 2026-07-30). The Frankfurt storage and EBS gp3 prices are from memory,
-  **not re-verified**.
+  "S3 pricing" (updated 2026-07-30). The Stockholm and Frankfurt storage and EBS gp3 prices are from
+  memory, **not re-verified**.
 
 **Throughput:**
 
@@ -375,5 +414,6 @@ For comparison, p4d and p5 are overkill:
 - **Cover diversity.** Open Images is rescaled Flickr JPEG. Add own phone photos (licence `OWN`,
   `file://` URLs in a manifest) so the model does not learn "Flickr vs. not". Add more stego
   tools (steghide, F5, OutGuess) later as extra classes.
-- **Spot interruptions** above 20% in us-east-1 for G instances. Checkpointing limits the loss,
+- **Spot interruptions:** the interruption band is above 20% for most G types in Stockholm and
+  us-east-1. Checkpointing limits the loss,
   but the watcher must keep running on your laptop to relaunch.

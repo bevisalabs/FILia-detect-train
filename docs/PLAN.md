@@ -150,12 +150,15 @@ gen/ + data manifests ──► filia features --jsonl (the SAME Rust code FILia
 
 Update 2026-12-17: the AWS set-up in `docs/AWS-TRAINING.md` splits the work into a CPU prep stage
 (c7a.16xlarge Spot or a laptop: download, tiles, conseal stego, int16 DCT shards to S3) and a
-pure-learning GPU stage. The recommended GPU is a **g5.xlarge (A10G) Spot**, with checkpoints to
-S3 and auto-resume. Estimates:
-- about 4 GPU-h and US$2–4 per 256² run, about 16 GPU-h and US$8–16 per 512² run;
-- about US$23–54 for a full tuning campaign on Spot (US$43–70 on-demand).
+pure-learning GPU stage in **eu-north-1 (Stockholm)**. The recommended GPU is a **g5.xlarge
+(A10G) Spot**, with checkpoints to S3 and auto-resume. Estimates:
+- about 4 GPU-h and US$2.5 per 256² run, about 16 GPU-h and US$10 per 512² run;
+- about US$25–40 for a full tuning campaign on Spot (US$44–70 on-demand).
 
-M1–M5 stay on a laptop CPU.
+M1–M5 need no GPU. They run on a laptop CPU, or on the GPU instance after M6
+(`FDT_EXTRA_MODELS`). All models must run efficiently on a normal CPU inside FILia; the test plan
+for speed optimisations and their effect on detection quality is
+[`CPU-INFERENCE-TEST-PLAN.md`](CPU-INFERENCE-TEST-PLAN.md).
 
 ## Privacy
 

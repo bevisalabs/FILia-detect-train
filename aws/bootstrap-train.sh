@@ -26,7 +26,10 @@ chown -R ubuntu:ubuntu /opt/fdt
 
 export -p | grep -E '^declare -x (FDT_[A-Z0-9_]*|AWS_REGION|AWS_DEFAULT_REGION)=' > /opt/fdt/run.env
 # Train + export deps only (torch, timm, onnx, boto3). No prep deps on the GPU box.
-sudo -u ubuntu -H bash -c 'cd /opt/fdt && uv sync --frozen --group train --group export'
+# The CPU models (M1/M3) add the small "cpu" group only when they are asked for.
+groups="--group train --group export"
+[[ -n "${FDT_EXTRA_MODELS:-}" ]] && groups+=" --group cpu"
+sudo -u ubuntu -H bash -c "cd /opt/fdt && uv sync --frozen ${groups}"
 trap - ERR
 # run_train.sh powers the instance off when it finishes (success or failure).
 sudo -u ubuntu -H bash -c 'source /opt/fdt/run.env; cd /opt/fdt && exec bash train/run_train.sh'

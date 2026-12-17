@@ -30,3 +30,22 @@ def recall_at_fpr(scores: np.ndarray, y: np.ndarray, fpr: float) -> float | None
         return None
     thr = neg[int(math.ceil((1 - fpr) * len(neg))) - 1]
     return float((scores[y == 1] > thr).mean())
+
+
+def detection_metrics(p_stego: np.ndarray, labels: np.ndarray, classes: list[str]) -> dict:
+    y = (labels > 0).astype(int)
+    out = {"n": len(y), "auc": auc(p_stego, y)}
+    for fpr in (1e-2, 1e-3):
+        if (r := recall_at_fpr(p_stego, y, fpr)) is not None:
+            out[f"recall_at_fpr_{fpr:g}"] = r
+    # P_E = min over thresholds of (P_FA + P_MD) / 2
+    thr = np.unique(p_stego)
+    if len(thr) > 2000:
+        thr = np.quantile(p_stego, np.linspace(0, 1, 2001))
+    pfa = np.array([(p_stego[y == 0] >= t).mean() for t in thr])
+    pmd = np.array([(p_stego[y == 1] < t).mean() for t in thr])
+    out["p_e"] = float(np.min((pfa + pmd) / 2))
+    for i, c in enumerate(classes[1:], 1):
+        m = (labels == 0) | (labels == i)
+        out[f"auc_{c}"] = auc(p_stego[m], (labels[m] == i).astype(int))
+    return out

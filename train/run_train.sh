@@ -9,7 +9,9 @@
 # No data preparation happens here: no downloads from the internet, no JPEG work, no stego.
 #
 # Required env: FDT_BUCKET, FDT_DATASET, FDT_RUN_ID
-# Optional env: FDT_PREFIX (default filia-detect), FDT_TRAIN_ARGS, FDT_DATA_ROOT, FDT_NO_SHUTDOWN
+# Optional env: FDT_PREFIX (default filia-detect), FDT_TRAIN_ARGS, FDT_DATA_ROOT, FDT_NO_SHUTDOWN,
+#               FDT_EXTRA_MODELS ("m1_names m3_structure": CPU models to train after M6 on this box),
+#               FDT_EXTRA_MODELS_DEMO=1 (train those on built-in demo data, a wiring test)
 set -Eeuo pipefail
 
 : "${FDT_BUCKET:?set FDT_BUCKET}"
@@ -46,6 +48,7 @@ pick_data_root() {
 }
 DATA_ROOT="$(pick_data_root)"
 DATA_DIR="${DATA_ROOT}/datasets/${FDT_DATASET}"
+mkdir -p "${DATA_ROOT}/features"
 RUN_DIR="${DATA_ROOT}/runs/${FDT_RUN_ID}"
 STOP_FILE="${RUN_DIR}/STOP"
 mkdir -p "$DATA_DIR" "$RUN_DIR"
@@ -100,4 +103,29 @@ uv run --frozen --no-sync python -I -m train.m6_jpeg_stego \
 rc=$?
 set -e
 kill "$WATCH_PID" 2>/dev/null || true
+
+# ---------------------------------------------------------------- 5. optional CPU models (M1, M3)
+# They need no GPU; running them here just saves a separate session. Only after M6 finished
+# (rc 0), so a Spot interruption (rc 3) relaunches straight into M6.
+if [[ "$rc" == 0 && -n "${FDT_EXTRA_MODELS:-}" ]]; then
+  for m in ${FDT_EXTRA_MODELS}; do
+    case "$m" in m1_names|m3_structure) ;; *) log "unknown extra model '$m', skipped"; continue ;; esac
+    out="${RUN_DIR}/${m}"
+    feat="${DATA_ROOT}/features/${m}.jsonl"
+    if [[ "${FDT_EXTRA_MODELS_DEMO:-0}" == "1" ]]; then
+      src=(--demo)
+    elif aws s3 cp --only-show-errors "${S3_BASE}/features/${m}.jsonl" "$feat" 2>/dev/null; then
+      src=(--data "$feat")
+    else
+      log "no ${S3_BASE}/features/${m}.jsonl - ${m} skipped (set FDT_EXTRA_MODELS_DEMO=1 for demo data)"
+      continue
+    fi
+    log "training ${m} (${src[*]})"
+    if uv run --frozen --no-sync python -I -m "train.${m}" "${src[@]}" --out "$out"; then
+      aws s3 cp --only-show-errors --recursive "$out" "${S3_RUN}/${m}/"
+    else
+      log "${m} failed"; rc=1
+    fi
+  done
+fi
 exit "$rc"

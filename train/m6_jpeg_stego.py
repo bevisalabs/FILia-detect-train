@@ -43,7 +43,7 @@ import torch.nn.functional as F
 from fdtlib import dct
 from fdtlib import manifest as mf
 from fdtlib import shards as sh
-from fdtlib.metrics import auc, recall_at_fpr
+from fdtlib.metrics import detection_metrics
 
 EXIT_INTERRUPTED = 3
 
@@ -179,25 +179,6 @@ class GpuTransform:
 
 
 # --------------------------------------------------------------------------- metrics
-def detection_metrics(p_stego: np.ndarray, labels: np.ndarray, classes: list[str]) -> dict:
-    y = (labels > 0).astype(int)
-    out = {"n": len(y), "auc": auc(p_stego, y)}
-    for fpr in (1e-2, 1e-3):
-        if (r := recall_at_fpr(p_stego, y, fpr)) is not None:
-            out[f"recall_at_fpr_{fpr:g}"] = r
-    # P_E = min over thresholds of (P_FA + P_MD) / 2
-    thr = np.unique(p_stego)
-    if len(thr) > 2000:
-        thr = np.quantile(p_stego, np.linspace(0, 1, 2001))
-    pfa = np.array([(p_stego[y == 0] >= t).mean() for t in thr])
-    pmd = np.array([(p_stego[y == 1] < t).mean() for t in thr])
-    out["p_e"] = float(np.min((pfa + pmd) / 2))
-    for i, c in enumerate(classes[1:], 1):
-        m = (labels == 0) | (labels == i)
-        out[f"auc_{c}"] = auc(p_stego[m], (labels[m] == i).astype(int))
-    return out
-
-
 @torch.no_grad()
 def evaluate(model, paths, tf, args, classes, amp_dtype):
     model.eval()
