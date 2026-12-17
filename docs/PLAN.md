@@ -319,7 +319,8 @@ aws/          launch scripts for the CPU prep and GPU training instances
 gen/          generators for positive samples (names, media, stego)
 features/     glue that calls `filia features` and writes parquet
 train/        training scripts per model (m1_names.py, m3_structure.py, …)
-eval/         leave-one-family-out, time-split, false-alarm runs, reports
+eval/         detection matrix on the shared corpus (docs/EVALUATION.md), leave-one-family-out, time-split, false-alarm runs, reports
+corpus/       evaluation corpus sources (sources.toml) and fetcher; writes <corpus>/index.jsonl
 export/       converters to FILIAML and ONNX, test vectors
 ```
 
