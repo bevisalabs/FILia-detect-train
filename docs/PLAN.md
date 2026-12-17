@@ -82,7 +82,7 @@ Most of this plan is about closing that gap.
 |---|---|---|---|---|---|
 | M1 names | file name and path | character n-gram logistic regression + hand-made features (entropy, script mix, metacharacter counts, parser facts from brush-parser) → small gradient-boosted trees | < 1 MB | every file | 1 |
 | M2 folder anomaly | a name vs its siblings | per-folder statistics (no training data needed) | none | every folder | 1 |
-| M3 structure | parsed container features: trailer size and type, metadata sizes, entropy per region, magic bytes found, segment/box/chunk counts, declared vs real sizes | LightGBM trees, run in safe Rust (~150 lines) | 100–150 KB | every media file (header + tail reads) | 2 |
+| M3 structure | `filia features` (schema 2): every signal of the checks as a count, sizes and trailing data, metadata/trailing/content regions (size, entropy, printable share), entropy profile through the whole file, format markers in the raw bytes (PDF objects/streams/actions, image/archive/executable/script signatures, first offset, distance from the end), name facts, and the files inside summed up (`inner.*`) | LightGBM trees, run in safe Rust (~150 lines) | 100–150 KB | every media file, PDF and archive | 2 |
 | M4 metadata text | EXIF/XMP/IPTC/ID3/MP4 text fields | same n-gram model family as M1, trained on metadata | < 1 MB | media files with text metadata | 2 |
 | M5 LSB stego | decoded PNG/BMP/TIFF pixels (audio later) | chi-square, RS and sample-pair statistics + trees | < 200 KB | opt-in (`--deep`) or flagged files | 3 |
 | M6 JPEG stego | DCT coefficients | EfficientNet-B0 or smaller CNN, ONNX → tract | 4–16 MB, separate file | opt-in only, files the user picks | 4 |
@@ -143,6 +143,26 @@ concept:
 - compressed data: payloads placed inside deflate streams, JPEG scans and H.264 NAL units,
   corrupted Huffman and quantisation tables, mutated parameter sets (fuzzer-style mutation of
   clean files), so M7 learns "broken or carrying something" at bitstream level.
+
+### M3: the deciding experiment
+
+`train/m3_structure.py` measures whether the tree model beats the rules: **leave-one-family-out
+recall at FPR 1e-4, minus the rules-only baseline**, on a CPU.
+
+- Input: a corpus index (`{"path", "sha256", "label", "family", "group", "source", "license"}`
+  per file, `path` relative to the index); features come from `filia features --jsonl` through
+  `features/filia_features.py`, with FILia's version and a hash of the column names per row.
+  One row per file: FILia's line of the file itself, which sums up the files inside it.
+- Splits are grouped, never random: each bad family is left out in turn; clean files are split
+  into K folds by `group` (files from one source batch stay on one side), every clean file is
+  scored by a model that did not see its group, and the threshold comes from those clean scores.
+- Rules-only baseline on the same files: found when FILia reports any finding at medium or above
+  on the file or on a file inside it. Reported: model recall, rules recall, uplift, files only
+  the model finds, and recall with both running inside the same false-alarm budget.
+- FPR 1e-4 needs at least 10,000 clean files (1e-3: 1,000); with fewer the report says so and
+  gives no recall at that rate.
+- The model does not see the rules' result by default (`--rule-features` adds it), so its own
+  contribution is measured.
 
 ## Recognising new attack vectors
 
@@ -317,7 +337,7 @@ data/         manifests only (*.toml: url, sha256, licence, label, family)
 prep/         CPU stage: fetch + verify, cover tiles, stego (conseal), training shards
 aws/          launch scripts for the CPU prep and GPU training instances
 gen/          generators for positive samples (names, media, stego)
-features/     glue that calls `filia features` and writes parquet
+features/     wrapper over `filia features --jsonl`, joined with a corpus index (JSONL)
 train/        training scripts per model (m1_names.py, m3_structure.py, …)
 eval/         leave-one-family-out, time-split, false-alarm runs, reports
 export/       converters to FILIAML and ONNX, test vectors

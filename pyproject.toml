@@ -39,6 +39,7 @@ export = [
     "onnxruntime==1.32.0",
 ]
 dev = [
+    "pytest>=8",
     "ruff>=0.9",
 ]
 
@@ -60,3 +61,6 @@ target-version = "py313"
 [tool.ruff.lint]
 select = ["E", "F", "W", "B", "UP", "I"]
 ignore = ["E501"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
