@@ -1,6 +1,19 @@
 # FILia-detect-train: training plan
 
-Status: draft, 2026-12-17. Owner: Matthias.
+Status: draft, revised 2026-12-17. Owner: Matthias.
+
+## Decisions (17 Dec 2026)
+
+- Reuse existing open-source offline projects instead of duplicating them; FILia builds only
+  the glue, explanations, rules and models.
+- No size limit: features come from a structure-guided walk through the whole file; only time
+  and memory are guarded.
+- Compressed formats are in scope: unpacked streams are inspected again, entropy-coded image and
+  video data is checked at bitstream level, with a dedicated model (M7) and, as a last resort,
+  the sandbox (FILia stage 5), whose observations are features too.
+- The tree model is the core of the ML work.
+- Offline only, open source only, models optional.
+- Audio is deferred: M5's audio part and audio training data wait until FILia supports audio.
 
 ## Goal
 
@@ -41,8 +54,10 @@ Most of this plan is about closing that gap.
 | M2 folder anomaly | a name vs its siblings | per-folder statistics (no training data needed) | none | every folder | 1 |
 | M3 structure | parsed container features: trailer size and type, metadata sizes, entropy per region, magic bytes found, segment/box/chunk counts, declared vs real sizes | LightGBM trees, run in safe Rust (~150 lines) | 100–150 KB | every media file (header + tail reads) | 2 |
 | M4 metadata text | EXIF/XMP/IPTC/ID3/MP4 text fields | same n-gram model family as M1, trained on metadata | < 1 MB | media files with text metadata | 2 |
-| M5 LSB stego | decoded PNG/BMP/WAV/FLAC samples | features + trees | < 200 KB | opt-in (`--deep`) or flagged files | 3 |
+| M5 LSB stego | decoded PNG/BMP/TIFF pixels (audio later) | chi-square, RS and sample-pair statistics + trees | < 200 KB | opt-in (`--deep`) or flagged files | 3 |
 | M6 JPEG stego | DCT coefficients | EfficientNet-B0 or smaller CNN, ONNX → tract | 4–16 MB, separate file | opt-in only, files the user picks | 4 |
+| M7 compressed segments | per segment of entropy-coded or compressed data (JPEG scans, PNG IDAT, H.264/HEVC NAL units, deflate streams in ZIP/PDF/Office): byte histogram, entropy windows, marker and table statistics, decode errors | trees first; a byte-level CNN only if trees can't separate the cases | < 1 MB (trees) | every compressed segment FILia walks | 2 |
+| M8 sandbox verdicts | what real decoders did in FILia's sandbox: crashes, sanitizer reports, blocked execve/network/writes, time and memory | trees on observation features (combined with M3/M7) | < 200 KB | files run in the sandbox (opt-in, Linux) | 3 |
 
 Not planned: AI-generated media detection (best detectors reach ~75% and drop to 18–30% on new
 generators), unsupervised Isolation Forest on structure (2% recall at 1% false alarms in tests),
@@ -61,9 +76,10 @@ notes still matter for **how the weights are published** (see "Open decisions").
 | VISION (UNIFI) | 35k images and videos from 35 phones, WhatsApp/YouTube re-encodes | best real phone data; Motion Photos, HDR, Live Photos |
 | ALASKA2, BOSSbase, BOWS2, IStego100K | stego benchmark covers | NC / no licence: training allowed under our scope decision |
 | Wikimedia Commons | photos, PNG, SVG, audio, video | |
-| Free Music Archive, LibriSpeech, Common Voice | MP3/ID3, FLAC, speech | |
+| Free Music Archive, LibriSpeech, Common Voice | MP3/ID3, FLAC, speech | deferred with audio support |
 | Debian `Contents-*` files, distro package lists, GitHub tree listings, Common Crawl URL paths | hundreds of millions of real file names and paths | negatives for M1 |
-| Fuzzing seed corpora and format test suites (libwebp, libjpeg-turbo, libpng, OSS-Fuzz) | strange but harmless files | "weird but benign" negatives, so the model does not equate oddness with malice |
+| Fuzzing seed corpora and format test suites (libwebp, libjpeg-turbo, libpng, FFmpeg FATE samples, OSS-Fuzz) | strange but harmless files | "weird but benign" negatives, so the model does not equate oddness with malice |
+| Document and archive corpora (Common Crawl PDFs, GovDocs1, OOXML/ODF test suites) | clean PDFs, Office files, archives | FILia now covers these types |
 | Our own libraries (opt-in donors) | real-world names and structure features only, never content | feature vectors only, see "Privacy" |
 
 ### Attack data (positives)
@@ -75,6 +91,7 @@ notes still matter for **how the weights are published** (see "Open decisions").
 | GTFOBins, LOLBAS, LOOBins | argument gadgets for option injection |
 | Sigma rules, signature-base filename IOCs, MISP ransomware galaxy, Splunk lookups | real-world malicious names and ransomware notes |
 | CVE proof-of-concept files (libwebp CVE-2023-4863, FORCEDENTRY, Stagefright, DNG CVEs, ExifTool, ImageTragick), Exploit-DB, GitHub PoC repos | real exploit structures |
+| OSS-Fuzz and ClusterFuzz crash reproducers of image, video and document decoders | files that crash real decoders: positives for M7 and M8 |
 | corkami/pocs, Mitra, truepolyglot, PolyConv numbers | polyglots |
 | MalwareBazaar, VirusShare, VirusTotal Academic | real droppers and appended payloads |
 | StegoAppDB, ALASKA2 stego, IStego100K stego | real and benchmark steganography |
@@ -91,7 +108,10 @@ concept:
 - media: payload appending after every end marker and inside every free-form box/chunk (also after
   benign Motion Photo trailers), metadata injection with exiftool and mutagen, polyglots with Mitra,
   size-field lies and mutations, stego with conseal (J-UNIWARD, UERD, nsF5, HILL, MiPOD), Aletheia,
-  steghide, OpenStego, stegano, own audio LSB/echo embedding.
+  steghide, OpenStego, stegano (audio embedding deferred);
+- compressed data: payloads placed inside deflate streams, JPEG scans and H.264 NAL units,
+  corrupted Huffman and quantisation tables, mutated parameter sets (fuzzer-style mutation of
+  clean files), so M7 learns "broken or carrying something" at bitstream level.
 
 ## Recognising new attack vectors
 
@@ -175,7 +195,8 @@ export/       converters to FILIAML and ONNX, test vectors
    FILia, release gate check. Folder-anomaly score (M2) alongside.
 3. **M2 – structure:** FILia's bounded media walkers and `filia features` for structure; payload,
    polyglot and metadata generators; M3 + M4; false-alarm run on VISION and real libraries.
-4. **M3 – LSB stego (M5)**, opt-in.
+4. **M3 – compressed segments (M7)** with FILia's bitstream walkers; **sandbox verdicts (M8)**
+   once FILia's Linux sandbox runs; **LSB stego (M5)** for lossless images, opt-in.
 5. **M4 – JPEG stego CNN (M6)**, opt-in, separate model file; needs a DCT-coefficient JPEG reader in
    safe Rust (1–2 weeks).
 6. **Continuous:** monthly new-attack feed, adversarial rounds, retraining.
