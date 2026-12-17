@@ -18,6 +18,9 @@ Status: draft, revised 2026-12-17. Owner: Matthias.
   launch and submit actions, embedded files), which a normal PDF never has. Office and other
   document formats are out of scope.
 - ClamAV is a possible optional engine for the future, not part of this plan.
+- Containers (archives, compressed files) always get their own warning for separate
+  investigation; the media inside is still checked. For training, the container warning is a
+  rule, not a model target.
 
 ## Goal
 
