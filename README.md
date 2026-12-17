@@ -5,6 +5,7 @@ analysis of suspicious file names and media content.
 
 - `docs/PLAN.md` – training plan for the optional CPU-only models
 - `docs/AWS-TRAINING.md` – runbook for training on AWS (Spot GPU in eu-north-1), instance choice and costs
+- `docs/AGENT-TRAINING-INSTRUCTIONS.md` – step-by-step instructions for an LLM agent that runs the whole AWS training on its own (budget, safety rules, report format, required permissions)
 - `docs/CPU-INFERENCE-TEST-PLAN.md` – how CPU speed optimisations and detection quality are tested
 - `research/` – research reports the rules and plan are based on
 - `data/` – data manifests (url, sha256, licence); the data itself is never in git
