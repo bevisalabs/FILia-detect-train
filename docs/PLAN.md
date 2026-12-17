@@ -221,7 +221,7 @@ filia models bundle [--only llm,magika] --out filia-models.tar
 - Same machine works too: `filia models bundle --install`.
 - **The scanner never downloads anything**; a missing or hash-mismatched model just means that
   optional add-on is off (one Info line in the report), never an error.
-- **Model manifest** (`models.toml`, maintained in this repo, pinned into each FILia release):
+- **Model manifest** (`models.toml`, in FILia, pinned into each release; entries reviewed here):
 
   ```toml
   [[model]]
@@ -243,8 +243,13 @@ filia models bundle [--only llm,magika] --out filia-models.tar
 - Pretrained ImageNet weights used to initialise M6: check the weight licence before shipping a
   default build derived from them; if unclear, train the default build from scratch or let the
   user produce it.
-- The matching `filia models bundle / install` commands are being built in FILia; this repo
-  owns `models.toml` and the licence review of every entry.
+- FILia has `filia models list | bundle | install` (FILia PR 8). The manifest lives in FILia at
+  `crates/filia-models/models.toml` and is compiled into the binary; it is empty until entries
+  pass review. **This repo owns the licence review**: an entry is added there only after its
+  licence, source and SHA-256 are checked here. Test a candidate list first with
+  `filia models bundle --manifest FILE`.
+- Roles FILia uses: `yara-rules` (.yar or a ZIP of them, run by yara-x), `type-detection`
+  (Magika, next), and for our models e.g. `tree-model`.
 
 ## Optional: local LLM (to be evaluated)
 
