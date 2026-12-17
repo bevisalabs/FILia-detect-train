@@ -67,3 +67,12 @@ data/*.toml manifests (URL, SHA-256, licence)      generators (names, payloads, 
 * Not done: the evaluation corpus and a detection matrix over rules, bitstream checks, YARA,
   sandbox and models (TESTING.md part D); `gen/`; M3 on real `filia features` output; recall at
   the release gate's false-alarm rate (1e-4, the scripts still report 1e-3); time-split tests.
+
+## 5. Dependency licences and AGPL (checked 17 Dec 2026)
+
+All Python dependencies are compatible with AGPL-3.0-or-later: numpy, scikit-learn, scipy, torch
+(BSD-3-Clause), pillow (MIT-CMU), lightgbm, onnxruntime (MIT), timm, onnx, onnxscript, boto3,
+pyarrow (Apache-2.0), conseal and jpeglib (MPL-2.0, which allows combination with the GNU
+licences). None is copyleft beyond MPL's file-level terms, so dual licensing stays possible.
+Datasets and third-party weights are not dependencies: they are never redistributed, and their
+own licences decide what may happen with models trained on them (PLAN.md, "Open decisions").
