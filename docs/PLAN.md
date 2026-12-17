@@ -148,6 +148,15 @@ gen/ + data manifests ──► filia features --jsonl (the SAME Rust code FILia
 | M6 training | rented A100 / L40S | 4–6 GPU-h per run | ~US$15–40 per run, US$50–150 with tuning |
 | Storage | 0.5–1 TB | | own disk |
 
+Update 2026-12-17: the AWS set-up in `docs/AWS-TRAINING.md` splits the work into a CPU prep stage
+(c7a.16xlarge Spot or a laptop: download, tiles, conseal stego, int16 DCT shards to S3) and a
+pure-learning GPU stage. The recommended GPU is a **g5.xlarge (A10G) Spot**, with checkpoints to
+S3 and auto-resume. Estimates:
+- about 4 GPU-h and US$2–4 per 256² run, about 16 GPU-h and US$8–16 per 512² run;
+- about US$23–54 for a full tuning campaign on Spot (US$43–70 on-demand).
+
+M1–M5 stay on a laptop CPU.
+
 ## Privacy
 
 Donated real-world data is limited to **feature vectors and file names that the donor approves**;
@@ -160,6 +169,8 @@ export (`filia features --export`) the user reviews.
 docs/         PLAN.md, model cards, decision records
 research/     the research reports this plan is based on
 data/         manifests only (*.toml: url, sha256, licence, label, family)
+prep/         CPU stage: fetch + verify, cover tiles, stego (conseal), training shards
+aws/          launch scripts for the CPU prep and GPU training instances
 gen/          generators for positive samples (names, media, stego)
 features/     glue that calls `filia features` and writes parquet
 train/        training scripts per model (m1_names.py, m3_structure.py, …)
@@ -195,7 +206,8 @@ export/       converters to FILIAML and ONNX, test vectors
 - **Kaggle ALASKA2 rules** were not readable during research; check before use.
 - **Malware sources:** MalwareBazaar terms are fine for research; VirusShare and VirusTotal need
   an access request.
-- **Where the data lives** (local disk vs a bucket) and who runs the GPU jobs.
+- **Where the data lives** (local disk vs a bucket) and who runs the GPU jobs. Proposal: one S3
+  bucket in the training region, see `docs/AWS-TRAINING.md`.
 
 ## Sources
 
