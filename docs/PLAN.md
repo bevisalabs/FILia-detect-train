@@ -14,6 +14,10 @@ Status: draft, revised 2026-12-17. Owner: Matthias.
 - The tree model is the core of the ML work.
 - Offline only, open source only, models optional.
 - Audio is deferred: M5's audio part and audio training data wait until FILia supports audio.
+- Scope is malicious media files. PDF is included, focused on active content (JavaScript,
+  launch and submit actions, embedded files), which a normal PDF never has. Office and other
+  document formats are out of scope.
+- ClamAV is a possible optional engine for the future, not part of this plan.
 
 ## Goal
 
@@ -56,7 +60,7 @@ Most of this plan is about closing that gap.
 | M4 metadata text | EXIF/XMP/IPTC/ID3/MP4 text fields | same n-gram model family as M1, trained on metadata | < 1 MB | media files with text metadata | 2 |
 | M5 LSB stego | decoded PNG/BMP/TIFF pixels (audio later) | chi-square, RS and sample-pair statistics + trees | < 200 KB | opt-in (`--deep`) or flagged files | 3 |
 | M6 JPEG stego | DCT coefficients | EfficientNet-B0 or smaller CNN, ONNX → tract | 4–16 MB, separate file | opt-in only, files the user picks | 4 |
-| M7 compressed segments | per segment of entropy-coded or compressed data (JPEG scans, PNG IDAT, H.264/HEVC NAL units, deflate streams in ZIP/PDF/Office): byte histogram, entropy windows, marker and table statistics, decode errors | trees first; a byte-level CNN only if trees can't separate the cases | < 1 MB (trees) | every compressed segment FILia walks | 2 |
+| M7 compressed segments | per segment of entropy-coded or compressed data (JPEG scans, PNG IDAT, H.264/HEVC NAL units, deflate streams in ZIP/PDF): byte histogram, entropy windows, marker and table statistics, decode errors | trees first; a byte-level CNN only if trees can't separate the cases | < 1 MB (trees) | every compressed segment FILia walks | 2 |
 | M8 sandbox verdicts | what real decoders did in FILia's sandbox: crashes, sanitizer reports, blocked execve/network/writes, time and memory | trees on observation features (combined with M3/M7) | < 200 KB | files run in the sandbox (opt-in, Linux) | 3 |
 
 Not planned: AI-generated media detection (best detectors reach ~75% and drop to 18–30% on new
@@ -79,7 +83,7 @@ notes still matter for **how the weights are published** (see "Open decisions").
 | Free Music Archive, LibriSpeech, Common Voice | MP3/ID3, FLAC, speech | deferred with audio support |
 | Debian `Contents-*` files, distro package lists, GitHub tree listings, Common Crawl URL paths | hundreds of millions of real file names and paths | negatives for M1 |
 | Fuzzing seed corpora and format test suites (libwebp, libjpeg-turbo, libpng, FFmpeg FATE samples, OSS-Fuzz) | strange but harmless files | "weird but benign" negatives, so the model does not equate oddness with malice |
-| Document and archive corpora (Common Crawl PDFs, GovDocs1, OOXML/ODF test suites) | clean PDFs, Office files, archives | FILia now covers these types |
+| PDF and archive corpora (Common Crawl PDFs, GovDocs1 PDFs, archives of media files) | clean PDFs without active content, archives | negatives for PDF and container checks |
 | Our own libraries (opt-in donors) | real-world names and structure features only, never content | feature vectors only, see "Privacy" |
 
 ### Attack data (positives)
