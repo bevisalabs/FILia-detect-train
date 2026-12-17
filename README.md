@@ -12,7 +12,10 @@ analysis of suspicious file names and media content.
 - `prep/` – CPU stage: download + verify, cover tiles, stego embedding, training shards
 - `train/` – training: `m6_jpeg_stego.py` (GPU), `m1_names.py` / `m3_structure.py` (CPU only)
 - `export/` – ONNX export and checks; `features/` – interface to `filia features` (placeholder)
-- `eval/` – `cpu_bench.py`: CPU speed + quality of exported models, int8 variants, verdicts
+- `eval/` – `matrix.py`: detection matrix per FILia component on the shared corpus (unique detections, false alarms per 100k, recall per family; see `docs/EVALUATION.md`); `cpu_bench.py`: CPU speed + quality of exported models, int8 variants, verdicts
+- `corpus/` – `sources.toml` (every corpus source: URL, pinned revision/SHA-256, licence, bad/clean, enabled or not) and `fetch.py`, which downloads them and writes the corpus index; `gen/` – seeded, harmless generators for the synthetic bad families
+- `docs/EVALUATION.md` – the shared evaluation corpus, licences, how to fetch it and run the matrix, first results
+- `tests/` – `uv run --group dev pytest` (no network)
 - `aws/` – setup, launch (Spot with on-demand fallback), results and cleanup scripts
 
 Quick start (Python 3.13 via [uv](https://docs.astral.sh/uv/)):
