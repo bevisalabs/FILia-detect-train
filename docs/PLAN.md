@@ -200,6 +200,7 @@ never needs internet access.
 | FILia rules | us | compiled in |
 | Our own models trained only on permissive + generated data (default builds of M1–M6) | us | compiled in or a release file, pinned SHA-256 |
 | Third-party models: local LLM (e.g. Qwen/Granite GGUF), Magika, pretrained backbones, other projects' detectors | **user** | bundle command |
+| Third-party YARA rule sets (`role = "yara-rules"`, same manifest fields) | **user** | bundle command |
 | "Full builds" trained on NC/ND/no-licence data (ALASKA2, BOSSbase, …) | **user** | they run this repo's prep + train scripts themselves on data they download; we publish scripts and manifests, never those weights |
 | Training datasets | **user** (or us, for our own training) | `prep/fetch.py` downloads from the original URLs per manifest; data is never committed or re-hosted |
 
