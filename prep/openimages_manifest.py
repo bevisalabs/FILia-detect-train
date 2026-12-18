@@ -27,6 +27,7 @@ import argparse
 import csv
 import random
 import sys
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -36,7 +37,8 @@ from fdtlib import manifest as mf
 CSV_URLS = {
     "validation": "https://storage.googleapis.com/openimages/2018_04/validation/validation-images-with-rotation.csv",
     "test": "https://storage.googleapis.com/openimages/2018_04/test/test-images-with-rotation.csv",
-    "train": "https://storage.googleapis.com/openimages/2018_04/image_ids_and_rotation.csv",
+    # Only the boxable subset is in the CVDF bucket; the full 9 M-image list mostly gives 404s.
+    "train": "https://storage.googleapis.com/openimages/2018_04/train/train-images-boxable-with-rotation.csv",
 }
 IMAGE_URL = "https://open-images-dataset.s3.amazonaws.com/{subset}/{image_id}.jpg"
 LICENCE_MAP = {
@@ -89,8 +91,10 @@ def main(argv: list[str] | None = None) -> int:
                 rows.append(({k: row.get(k, "") for k in KEEP}, lic))
     rows.sort(key=lambda r: r[0]["ImageID"])
     random.Random(args.seed).shuffle(rows)
-    rows = rows[: args.n]
-    print(f"{len(rows)} CC BY 2.0 rows selected", file=sys.stderr)
+    # A few spare candidates, in the same fixed order: an image missing from the bucket is
+    # skipped and the next one taken, so the result stays deterministic.
+    rows = rows[: args.n + max(16, args.n // 50)]
+    print(f"{len(rows)} CC BY 2.0 candidates for {args.n} items", file=sys.stderr)
 
     def pin(entry):
         row, lic = entry
@@ -100,7 +104,12 @@ def main(argv: list[str] | None = None) -> int:
         url = IMAGE_URL.format(subset=args.subset, image_id=iid)
         dest = work / "images" / f"{iid}.jpg"
         if not dest.exists():
-            fetch(url, dest, MAX_IMAGE_BYTES)
+            try:
+                fetch(url, dest, MAX_IMAGE_BYTES)
+            except urllib.error.HTTPError as e:
+                if e.code in (403, 404):
+                    return None
+                raise
         attribution = f"{row.get('Author', '')} - {row.get('Title', '')} - {row.get('OriginalLandingURL', '')}"
         return mf.Item(
             id=iid, url=url, sha256=mf.sha256_file(dest), licence=lic, label="clean",
@@ -108,7 +117,11 @@ def main(argv: list[str] | None = None) -> int:
         )
 
     with ThreadPoolExecutor(args.jobs) as ex:
-        items = list(ex.map(pin, rows))
+        found = list(ex.map(pin, rows))
+    items = [i for i in found if i is not None][: args.n]
+    print(f"{found.count(None)} candidates missing in the bucket, skipped", file=sys.stderr)
+    if len(items) < args.n:
+        raise SystemExit(f"only {len(items)} of {args.n} images available")
 
     m = mf.Manifest(
         name=args.name or args.out.stem,
