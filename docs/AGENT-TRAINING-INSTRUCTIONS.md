@@ -71,6 +71,15 @@ launch without calling AWS:
 
 ```bash
 FDT_DRY_RUN=1 aws/launch_train.sh    # prints types, market, fallback, max hours, worst case in US$
+FDT_DRY_RUN=1 aws/launch_prep.sh     # same for the CPU prep stage
+aws/ssh-key.sh                       # once: your SSH key for the instances (private half stays local)
+```
+
+The key is only useful if the owner has opened port 22 for your IP (`FDT_SECURITY_GROUP_ID`, see
+[AWS-TRAINING.md](AWS-TRAINING.md#one-time-setup-for-ssh-owner)). Without it you still see and
+steer every instance through its heartbeat and control object (§7).
+
+```bash
 ```
 
 Leave every other value at its default unless a step below says otherwise. Values must not
@@ -201,25 +210,38 @@ FILia's `filia features --jsonl` does not exist yet, so there is nothing real to
 
 ## 7. Monitor (every 30 min while anything runs)
 
+How it works: [AWS-TRAINING.md, "Watching and controlling a run"](AWS-TRAINING.md#watching-and-controlling-a-run).
+Every instance writes a heartbeat to S3 once a minute and obeys a control object; SSH works only
+if the owner opened port 22 for your IP (`status.sh` tells you). Never use SSH to change code or
+data on a running instance; steer it only with `aws/control.sh`.
+
 ```bash
 tail -5 /tmp/fdt-*.log                              # launcher status lines
+aws/status.sh                                       # every live instance: phase, step, epoch, deadline,
+                                                    #   GPU, disk, cost so far, last log lines, SSH
+aws/status.sh <run-id>                              # one run, incl. instances that just ended
+aws/logs.sh <run-id>                                # log tails, nvidia-smi, df (SSH; else heartbeat + console)
 aws/results.sh --list                               # which runs are done
-aws/cleanup.sh                                      # what is alive right now (report only)
-aws s3 cp s3://$FDT_BUCKET/filia-detect/runs/<run-id>/train_log.jsonl - | tail -3
 ```
 
 Act on these signs:
 
 | Sign | Action |
 |---|---|
-| Instance alive but `train_log.jsonl` has not changed for 30 min | `aws/cleanup.sh --terminate`, read `runs/<id>/logs/`, report |
-| Val AUC still ≈ 0.5 after 5 epochs | let it finish only if cheap; otherwise terminate, report (likely a data problem) |
+| Heartbeat flagged STALE (> 3 min) while the instance is `running` | `aws/logs.sh <run-id>` (console fallback); if still stuck after 15 min, `aws/control.sh <run-id> stop`, then `aws/cleanup.sh --terminate` if it does not end within 20 min; report |
+| `train` step/epoch in `status.sh` unchanged for 30 min | `aws/logs.sh <run-id>`; then `aws/control.sh <run-id> stop` (checkpoints first), read `runs/<id>/logs/`, report |
+| Val AUC still ≈ 0.5 after 5 epochs | let it finish only if cheap; otherwise `aws/control.sh <run-id> stop`, report (likely a data problem) |
+| Run will not finish before its deadline (`deadline` in `status.sh`), and the budget allows it | `aws/control.sh <run-id> extend <hours>` (absolute, at most `FDT_EXTEND_CAP_HOURS`, default 6) and add the hours to your cost tally |
+| Spot interruptions keep coming and you want to decide first | `aws/control.sh <run-id> pause-relaunch`; `resume-relaunch` to continue |
 | Launcher says "too many relaunches" | stop, report; don't raise `FDT_MAX_RELAUNCHES` |
 | Spend reaches 80% of the budget | finish the running job, start nothing new |
-| Anything running longer than `FDT_TRAIN_MAX_HOURS` | should be impossible (instance self-terminates); terminate and report |
+| Anything running longer than its deadline | should be impossible (instance self-terminates); `aws/cleanup.sh --terminate` and report |
+| `status.sh` warns that the SSH rule does not match your IP | carry on with heartbeat/control; tell the owner (`aws/ssh-allow-ip.sh`) |
 
-Every instance also has three safety nets: it powers off when done, on any bootstrap error, and
-after `FDT_TRAIN_MAX_HOURS` (default 12), and it terminates (not stops) on power-off.
+Every instance also has these safety nets: it powers off when done, on any bootstrap error, and
+at its deadline (`FDT_*_MAX_HOURS`, plus any extension), and it terminates (not stops) on
+power-off. A `stop` is graceful: training checkpoints to S3 first, so a later launch with the
+same `FDT_RUN_ID` resumes.
 
 ## 8. Collect results, check CPU suitability, clean up
 
@@ -267,6 +289,9 @@ For the owner, so the agent is not blocked half-way. Everything in region eu-nor
 | AMI lookup | `ssm:GetParameter` on `/aws/service/deeplearning/*` and `/aws/service/canonical/*` |
 | Pass the instance role | `iam:PassRole` on `fdt-ec2-training`, `iam:GetInstanceProfile` |
 | Only for `setup_account.sh` (or the owner creates the role once) | `iam:CreateRole`, `iam:GetRole`, `iam:PutRolePolicy`, `iam:AttachRolePolicy`, `iam:CreateInstanceProfile`, `iam:AddRoleToInstanceProfile` |
+| Watching (`status.sh`, `logs.sh`, `ssh.sh`) | `ec2:GetConsoleOutput` and `ec2:DescribeSecurityGroups`; `cloudwatch:GetMetricStatistics`; S3 read on `status/*`, read/write on `control/*` (inside the prefix above) |
+| SSH (owner, once) | a security group `fdt-ssh` with TCP 22 from the operator IP /32 only, set as `FDT_SECURITY_GROUP_ID`; `RunInstances` must allow that `security-group` resource. Optional, so the operator can follow a new IP: `ec2:AuthorizeSecurityGroupIngress`, `ec2:RevokeSecurityGroupIngress` on that one group (JSON in AWS-TRAINING.md) |
+| Not needed | SSM / Session Manager, EC2 key pairs, EC2 Instance Connect, CloudWatch Logs, `ec2:ModifyInstanceAttribute` |
 | Quotas (read only) | `servicequotas:ListServiceQuotas` |
 | Quotas to grant | "All G and VT Spot Instance Requests" ≥ 8, "Running On-Demand G and VT instances" ≥ 8, "All Standard (A, C, D, H, I, M, R, T, Z) Spot Instance Requests" ≥ 64 |
 

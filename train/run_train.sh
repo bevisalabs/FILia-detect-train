@@ -25,28 +25,56 @@ S3_RUN="${S3_BASE}/runs/${FDT_RUN_ID}"
 
 log() { printf '[run_train %(%H:%M:%S)T] %s\n' -1 "$*"; }
 
+# Until finish() is installed below, any failure must still power the box off, or a paid GPU
+# idles until the hard stop (seen on 2026-12-18: a failed mount ended the script early).
+# shellcheck disable=SC2329  # invoked via trap
+early_exit() {
+  local rc=$?
+  log "early exit (code ${rc}) before the trainer started"
+  if [[ "${FDT_NO_SHUTDOWN:-0}" != "1" ]]; then sudo shutdown -h now || true; fi
+}
+trap early_exit EXIT
+
 # ---------------------------------------------------------------- 1. fast local disk
+# The Deep Learning AMI mounts the instance-store NVMe itself (dlami-nvme.service, LVM, at
+# /opt/dlami/nvme); use that. Elsewhere format a bare instance-store disk. Any problem falls back
+# to the root volume: slower, never fatal.
 pick_data_root() {
   if [[ -n "${FDT_DATA_ROOT:-}" ]]; then echo "$FDT_DATA_ROOT"; return; fi
-  local dev
+  local dev dlami=/opt/dlami/nvme
+  if systemctl list-unit-files dlami-nvme.service >/dev/null 2>&1 \
+     && systemctl cat dlami-nvme.service >/dev/null 2>&1; then
+    for _ in $(seq 24); do   # up to 2 min for the AMI's own mount
+      mountpoint -q "$dlami" && break
+      sleep 5
+    done
+    if mountpoint -q "$dlami" && sudo mkdir -p "$dlami/fdt" && sudo chown "$(id -u):$(id -g)" "$dlami/fdt"; then
+      echo "$dlami/fdt"
+      return
+    fi
+  fi
   # instance-store NVMe (g5/g6/g6e have one 250 GB+ local SSD); never the EBS root volume
   for dev in /dev/nvme*n1; do
     [[ -b "$dev" ]] || continue
-    if [[ "$(cat "/sys/block/$(basename "$dev")/device/model" 2>/dev/null)" == *"Instance Storage"* ]]; then
-      if ! findmnt -S "$dev" >/dev/null; then
-        sudo mkfs.ext4 -q -F -E nodiscard "$dev" >&2
-        sudo mkdir -p /mnt/fdt
-        sudo mount -o noatime "$dev" /mnt/fdt
-        sudo chown "$(id -u):$(id -g)" /mnt/fdt
-      fi
+    [[ "$(cat "/sys/block/$(basename "$dev")/device/model" 2>/dev/null)" == *"Instance Storage"* ]] || continue
+    if findmnt -S "$dev" >/dev/null; then
       findmnt -n -o TARGET -S "$dev"
       return
     fi
+    # in use by something else (LVM, RAID, a filesystem someone else mounts): leave it alone
+    [[ -z "$(lsblk -n -o FSTYPE "$dev" 2>/dev/null | tr -d '[:space:]')" ]] || continue
+    [[ -z "$(ls -A "/sys/block/$(basename "$dev")/holders" 2>/dev/null)" ]] || continue
+    if sudo mkfs.ext4 -q -F -E nodiscard "$dev" >&2 && sudo mkdir -p /mnt/fdt \
+       && sudo mount -o noatime "$dev" /mnt/fdt && sudo chown "$(id -u):$(id -g)" /mnt/fdt; then
+      echo /mnt/fdt
+      return
+    fi
+    log "could not use ${dev}; falling back to the root volume" >&2
   done
   mkdir -p "$HOME/fdt-data"
   echo "$HOME/fdt-data"
 }
-DATA_ROOT="$(pick_data_root)"
+DATA_ROOT="$(pick_data_root)" || DATA_ROOT="$HOME/fdt-data"
 DATA_DIR="${DATA_ROOT}/datasets/${FDT_DATASET}"
 mkdir -p "${DATA_ROOT}/features"
 RUN_DIR="${DATA_ROOT}/runs/${FDT_RUN_ID}"
@@ -56,13 +84,24 @@ rm -f "$STOP_FILE"
 exec > >(tee -a "${RUN_DIR}/console.log") 2>&1
 log "data root ${DATA_ROOT}; dataset ${FDT_DATASET}; run ${S3_RUN}"
 
+# On an instance, /var/lib/fdt (aws/instance-prelude.sh) tells fdt-agent where the logs and the
+# stop file are; aws/control.sh TARGET stop makes the agent create STOP_FILE, so the trainer
+# checkpoints to S3 and exits exactly as on a Spot interruption notice.
+FDT_STATE=/var/lib/fdt
+fdt_state() { [[ -w "$FDT_STATE/job.env" ]] && printf '%s\n' "$@" >> "$FDT_STATE/job.env" || true; }
+stop_requested() { [[ -f "$FDT_STATE/stop-requested" ]]; }
+fdt_state "FDT_JOB_LOG=${RUN_DIR}/console.log" "FDT_TRAIN_LOG=${RUN_DIR}/train_log.jsonl" \
+  "FDT_STOP_FILE=${STOP_FILE}"
+
 # shellcheck disable=SC2329  # invoked via trap
 finish() {
   local rc=$?
   log "trainer exit code ${rc}"
+  fdt_state "FDT_EXIT_CODE=${rc}"
   aws s3 cp --only-show-errors "${RUN_DIR}/console.log" "${S3_RUN}/logs/console-$(date +%s).log" || true
   if [[ "${FDT_NO_SHUTDOWN:-0}" != "1" ]]; then
     log "powering off (instance terminates: InstanceInitiatedShutdownBehavior=terminate)"
+    sudo systemctl stop fdt-agent 2>/dev/null || true   # final heartbeat while the network is up
     sudo shutdown -h now || true
   fi
 }
@@ -73,6 +112,7 @@ aws configure set default.s3.max_concurrent_requests 64
 t0=$SECONDS
 aws s3 sync --only-show-errors "${S3_BASE}/datasets/${FDT_DATASET}" "$DATA_DIR"
 log "dataset synced in $((SECONDS - t0)) s ($(du -sh "$DATA_DIR" | cut -f1))"
+if stop_requested; then log "stop requested (aws/control.sh) before training started"; exit 3; fi
 
 # ---------------------------------------------------------------- 3. spot interruption watcher (IMDSv2)
 spot_watch() {

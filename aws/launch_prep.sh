@@ -3,6 +3,9 @@
 #
 #   aws/launch_prep.sh                       # uses aws/config.env
 #   FDT_DATASET=v1-512 FDT_TILE=512 aws/launch_prep.sh
+#   FDT_DRY_RUN=1 aws/launch_prep.sh         # print what would launch, call no AWS API
+#   FDT_SELFTEST_MINUTES=20 FDT_DATASET=access-test-1 FDT_PREP_INSTANCE_TYPES=c7i.xlarge \
+#     FDT_PREP_ROOT_GB=20 FDT_PREP_MAX_HOURS=1 aws/launch_prep.sh   # access test, see docs/AWS-TRAINING.md
 #
 # The instance downloads the covers listed in $FDT_MANIFESTS (hash-verified), builds tiles,
 # embeds stego with conseal on all cores, writes shards, uploads them to
@@ -15,19 +18,33 @@ load_config
 
 export FDT_RUN_ID="prep-${FDT_DATASET}"
 [[ "$FDT_DATASET" =~ ^[A-Za-z0-9._-]+$ ]] || die "FDT_DATASET may only contain [A-Za-z0-9._-]"
+if [[ "${FDT_DRY_RUN:-0}" == 1 ]]; then
+  log "dry run: region ${AWS_REGION}, run ${FDT_RUN_ID}, dataset ${FDT_DATASET}, tile ${FDT_TILE:-256}, methods ${FDT_METHODS:-}"
+  log "types: ${FDT_PREP_INSTANCE_TYPES}; market ${FDT_PREP_MARKET:-spot}; max ${FDT_PREP_MAX_HOURS:-8} h (+ up to ${FDT_EXTEND_CAP_HOURS:-6} h via aws/control.sh extend); root ${FDT_PREP_ROOT_GB:-300} GB"
+  if [[ -n "${FDT_SELFTEST_MINUTES:-}" ]]; then log "job: self-test, idles ${FDT_SELFTEST_MINUTES} min, uploads no dataset"
+  elif [[ -n "${FDT_SYNTHETIC:-}" ]]; then log "job: ${FDT_SYNTHETIC} synthetic covers"
+  elif [[ -n "${FDT_OI_TRAIN_N:-}" ]]; then log "job: Open Images train manifest of ${FDT_OI_TRAIN_N} covers"
+  else log "job: manifests '${FDT_MANIFESTS}'"; fi
+  if [[ -f "${FDT_SSH_KEY}.pub" ]]; then log "SSH key: ${FDT_SSH_KEY}.pub"; else log "SSH key: none (aws/ssh-key.sh)"; fi
+  log "security group: ${FDT_SECURITY_GROUP_ID:-(default; port 22 closed)}"
+  log "dry run: nothing launched, no AWS API called"
+  exit 0
+fi
 if s3_exists "${S3_BASE}/datasets/${FDT_DATASET}/dataset.json"; then
   die "dataset ${FDT_DATASET} already exists in S3; pick a new FDT_DATASET (datasets are immutable)"
 fi
 upload_code
 export FDT_CODE_URI="$CODE_URI"
-if [[ -n "${FDT_OI_TRAIN_N:-}" ]]; then
-  log "prep ${FDT_DATASET}: builds an Open Images train manifest of ${FDT_OI_TRAIN_N} covers on the instance, tile ${FDT_TILE}, methods ${FDT_METHODS}"
+if [[ -n "${FDT_SELFTEST_MINUTES:-}" ]]; then
+  log "prep ${FDT_DATASET}: self-test, the job idles ${FDT_SELFTEST_MINUTES} min and uploads no dataset"
+elif [[ -n "${FDT_OI_TRAIN_N:-}" ]]; then
+  log "prep ${FDT_DATASET}: builds an Open Images train manifest of ${FDT_OI_TRAIN_N} covers on the instance, tile ${FDT_TILE:-256}, methods ${FDT_METHODS:-}"
 else
-  log "prep ${FDT_DATASET}: manifests '${FDT_MANIFESTS}', tile ${FDT_TILE}, methods ${FDT_METHODS}"
+  log "prep ${FDT_DATASET}: manifests '${FDT_MANIFESTS}', tile ${FDT_TILE:-256}, methods ${FDT_METHODS:-}"
 fi
 
 launch_and_watch prep "$FDT_PREP_AMI_SSM" "${FDT_PREP_ROOT_GB:-300}" "${FDT_PREP_MAX_HOURS:-8}" \
   "$AWS_DIR/bootstrap-prep.sh" "${S3_BASE}/datasets/${FDT_DATASET}/dataset.json" \
   "$FDT_PREP_INSTANCE_TYPES" "${FDT_PREP_MARKET:-spot}" \
   FDT_BUCKET FDT_PREFIX FDT_DATASET FDT_RUN_ID FDT_CODE_URI FDT_UV_VERSION FDT_MANIFESTS FDT_OI_TRAIN_N \
-  FDT_TILE FDT_TILES_PER_IMAGE FDT_METHODS FDT_EVAL_ONLY_FAMILIES AWS_REGION AWS_DEFAULT_REGION
+  FDT_SYNTHETIC FDT_SELFTEST_MINUTES FDT_TILE FDT_TILES_PER_IMAGE FDT_METHODS FDT_EVAL_ONLY_FAMILIES AWS_REGION AWS_DEFAULT_REGION

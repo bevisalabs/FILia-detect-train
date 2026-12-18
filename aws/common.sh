@@ -62,7 +62,23 @@ resolve_ami() {  # $1 = SSM parameter name
   aws ssm get-parameter --name "$1" --query Parameter.Value --output text
 }
 
-# Write user-data: an env header (values shell-quoted) followed by a static bootstrap script.
+# aws/fdt_agent.py without comments and docstrings (same code; keeps the user data small).
+agent_payload() {
+  python3 -I -c '
+import ast, sys
+t = ast.parse(open(sys.argv[1]).read())
+for n in ast.walk(t):
+    b = getattr(n, "body", None)
+    if isinstance(n, (ast.Module, ast.ClassDef, ast.FunctionDef)) and b \
+            and isinstance(b[0], ast.Expr) and isinstance(b[0].value, ast.Constant) \
+            and isinstance(b[0].value.value, str):
+        n.body = b[1:] or [ast.Pass()]
+print(ast.unparse(t))' "$AWS_DIR/fdt_agent.py"
+}
+
+# Write user-data: an env header (values shell-quoted), the heartbeat/control agent
+# (aws/fdt_agent.py, gzip+base64), the shared prelude (aws/instance-prelude.sh: SSH key, agent
+# start) and the static bootstrap script. EC2 accepts at most 16 KB.
 make_user_data() {  # $1 = bootstrap file, rest = VAR names to export
   local boot="$1"; shift
   local out v
@@ -70,10 +86,51 @@ make_user_data() {  # $1 = bootstrap file, rest = VAR names to export
   {
     echo "#!/bin/bash"
     for v in "$@"; do printf 'export %s=%q\n' "$v" "${!v-}"; done
+    printf "FDT_AGENT_B64='%s'\n" "$(agent_payload | gzip -9n | base64 -w0)"
+    tail -n +2 "$AWS_DIR/instance-prelude.sh" | grep -vE '^[[:space:]]*#'
     tail -n +2 "$boot"
   } > "$out"
-  (( $(wc -c < "$out") < 16000 )) || die "user-data too large"
+  (( $(wc -c < "$out") < 16000 )) || die "user-data too large ($(wc -c < "$out") bytes)"
   echo "$out"
+}
+
+# ---------------------------------------------------------------- access: SSH key, control object
+FDT_SSH_KEY="${FDT_SSH_KEY:-$HOME/.ssh/fdt_ed25519}"   # private key, created by aws/ssh-key.sh
+FDT_KNOWN_HOSTS_DIR="${FDT_KNOWN_HOSTS_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/fdt/known_hosts}"
+
+# Export FDT_SSH_PUBKEY (the operator's public key, put into authorized_keys by the bootstrap).
+load_ssh_pubkey() {
+  FDT_SSH_PUBKEY=""
+  if [[ -f "${FDT_SSH_KEY}.pub" ]]; then
+    FDT_SSH_PUBKEY="$(head -n1 "${FDT_SSH_KEY}.pub")"
+    [[ "$FDT_SSH_PUBKEY" =~ ^ssh-ed25519\ [A-Za-z0-9+/=]+(\ .*)?$ ]] \
+      || die "${FDT_SSH_KEY}.pub is not an ed25519 public key"
+  else
+    log "no ${FDT_SSH_KEY}.pub: instances get no SSH key (create one with aws/ssh-key.sh)"
+  fi
+  [[ -n "${FDT_SECURITY_GROUP_ID:-}" ]] \
+    || log "FDT_SECURITY_GROUP_ID is empty: port 22 stays closed; heartbeat and control still work (docs/AWS-TRAINING.md, 'Watching and controlling a run')"
+  export FDT_SSH_PUBKEY
+}
+
+control_uri() { echo "${S3_BASE}/control/$1.json"; }
+control_get() { aws s3 cp --only-show-errors "$(control_uri "$1")" - 2>/dev/null || true; }
+# $1 = control JSON (may be empty), $2 = field; prints the value (booleans as true/false)
+control_field() {
+  python3 -I -c 'import json, sys
+try:
+    d = json.loads(sys.argv[1] or "{}")
+except ValueError:
+    d = {}
+v = d.get(sys.argv[2], "") if isinstance(d, dict) else ""
+print(str(v).lower() if isinstance(v, bool) else v)' "$1" "$2"
+}
+# $1 = run id, $2 = JSON object written as the control object
+control_put() {
+  printf '%s\n' "$2" | aws s3 cp --only-show-errors --content-type application/json - "$(control_uri "$1")"
+}
+control_reset() {  # a fresh launch starts with "run", no extension, relaunch allowed
+  control_put "$1" "{\"v\":1,\"action\":\"run\",\"extend_max_hours\":0,\"pause_relaunch\":false,\"updated\":\"$(date -u +%FT%TZ)\",\"by\":\"launcher\"}"
 }
 
 # Try each instance type x subnet until one launches. Prints the instance id.
@@ -127,9 +184,24 @@ launch_and_watch() {
   ami="$(resolve_ami "$ami_ssm")" || die "cannot resolve AMI from $ami_ssm"
   log "AMI $ami ($ami_ssm)"
   FDT_MAX_HOURS="$max_hours"
-  ud="$(make_user_data "$boot" "${env_vars[@]}" FDT_MAX_HOURS)"
+  FDT_ROLE="$role"
+  FDT_EXTEND_CAP_HOURS="${FDT_EXTEND_CAP_HOURS:-6}"
+  load_ssh_pubkey
+  ud="$(make_user_data "$boot" "${env_vars[@]}" FDT_MAX_HOURS FDT_ROLE FDT_EXTEND_CAP_HOURS \
+    FDT_STOP_GRACE_MIN FDT_SSH_PUBKEY)"
+  control_reset "$FDT_RUN_ID" || die "cannot write $(control_uri "$FDT_RUN_ID")"
+  log "control: aws/control.sh ${FDT_RUN_ID} stop|extend H|pause-relaunch; status: aws/status.sh ${FDT_RUN_ID}"
   while :; do
     if s3_exists "$done_uri"; then log "done marker present: $done_uri"; return 0; fi
+    local ctl
+    ctl="$(control_get "$FDT_RUN_ID")"
+    if [[ "$(control_field "$ctl" action)" == stop ]]; then
+      log "stopped on request (control/${FDT_RUN_ID}.json); not launching"; return 0
+    fi
+    if (( attempt > 0 )) && [[ "$(control_field "$ctl" pause_relaunch)" == true ]]; then
+      log "relaunch paused (aws/control.sh ${FDT_RUN_ID} resume-relaunch to continue)"
+      sleep 60; continue
+    fi
     (( attempt <= ${FDT_MAX_RELAUNCHES:-6} )) || die "too many relaunches"
     local m="$market"
     if [[ "$m" == spot && "${FDT_ONDEMAND_FALLBACK:-0}" == 1 ]] \
@@ -157,12 +229,20 @@ launch_and_watch() {
         --query 'Reservations[0].Instances[0].State.Name' --output text 2>/dev/null || echo unknown)"
       [[ "$state" == terminated || "$state" == shutting-down ]] && break
       log "$id: $state"
+      # pin the SSH host keys while they are still at the top of the serial console
+      if [[ -n "$FDT_SSH_PUBKEY" && ! -s "$FDT_KNOWN_HOSTS_DIR/$id" ]]; then
+        fdt_known_hosts "$id" "$FDT_RUN_ID" 1 >/dev/null 2>&1 || true
+      fi
     done
     sleep 20
     reason="$(aws ec2 describe-instances --instance-ids "$id" \
       --query 'Reservations[0].Instances[0].StateReason.Code' --output text 2>/dev/null || echo unknown)"
     log "$id ended: $reason"
     if s3_exists "$done_uri"; then log "finished: $done_uri"; return 0; fi
+    if [[ "$(control_field "$(control_get "$FDT_RUN_ID")" action)" == stop ]]; then
+      log "stopped on request (aws/control.sh); logs: ${S3_BASE}/logs/ (prep: prep-<dataset>-*.log, ${FDT_RUN_ID}/) or ${S3_BASE}/runs/${FDT_RUN_ID}/logs/ (train)"
+      return 0
+    fi
     if [[ "$reason" == Server.SpotInstanceTermination ]]; then
       log "Spot interruption - relaunching; work resumes from the last checkpoint"
       continue
@@ -213,7 +293,127 @@ check_train_budget() {
   local worst
   worst="$(awk -v p="$max" -v h="${FDT_TRAIN_MAX_HOURS:-12}" 'BEGIN{printf "%.2f", p*h}')"
   log "worst case per instance: US\$${worst} (${FDT_TRAIN_MAX_HOURS:-12} h at US\$${max}/h on-demand)${unknown:+; no price for:$unknown}"
+  log "with the largest extension (aws/control.sh extend, cap FDT_EXTEND_CAP_HOURS=${FDT_EXTEND_CAP_HOURS:-6} h): US\$$(awk -v p="$max" -v h="${FDT_TRAIN_MAX_HOURS:-12}" -v e="${FDT_EXTEND_CAP_HOURS:-6}" 'BEGIN{printf "%.2f", p*(h+e)}')"
   if awk -v w="$worst" -v b="${FDT_RUN_BUDGET_USD:-15}" 'BEGIN{exit !(w>b)}'; then
     log "WARNING: worst case exceeds the per-run budget of US\$${FDT_RUN_BUDGET_USD:-15}; a normal 256² run costs far less (see docs/AWS-TRAINING.md), but watch it"
+  fi
+}
+
+# ---------------------------------------------------------------- operator access (status, ssh, logs)
+# TARGET is an instance id (i-...) or a run id (tag fdt-run). Only instances tagged fdt-role are
+# ever returned, so these scripts cannot touch anything else in the account.
+FDT_LIVE_STATES="pending,running,stopping,shutting-down"
+
+check_target() {
+  [[ "$1" =~ ^[A-Za-z0-9._-]+$ ]] || die "bad target '$1' (instance id or run id)"
+}
+
+# One tab-separated line per instance:
+#   id run role state type lifecycle az launch-time public-ip security-groups
+# $1 = instance id | run id | "" (all live fdt instances); $2 = states for a run id (default: live)
+fdt_instances() {
+  local target="${1:-}" states="${2:-$FDT_LIVE_STATES}" args=() filters=("Name=tag-key,Values=fdt-role")
+  if [[ "$target" =~ ^i-[0-9a-f]{8,17}$ ]]; then
+    args=(--instance-ids "$target")
+  else
+    filters+=("Name=instance-state-name,Values=${states}")
+    [[ -n "$target" ]] && filters+=("Name=tag:fdt-run,Values=${target}")
+  fi
+  # shellcheck disable=SC2016  # backticks are JMESPath literals, not shell
+  aws ec2 describe-instances "${args[@]}" --filters "${filters[@]}" --output text --query \
+    'Reservations[].Instances[].[InstanceId, Tags[?Key==`fdt-run`]|[0].Value, Tags[?Key==`fdt-role`]|[0].Value, State.Name, InstanceType, InstanceLifecycle, Placement.AvailabilityZone, LaunchTime, PublicIpAddress, join(`,`, SecurityGroups[].GroupId)]'
+}
+
+# Resolve TARGET to exactly one running instance: sets INST_ID INST_RUN INST_ROLE INST_IP.
+resolve_one() {
+  local rows n
+  check_target "$1"
+  rows="$(fdt_instances "$1" running | awk -F'\t' '$4 == "running"')"
+  n="$(grep -c . <<< "$rows" || true)"
+  (( n > 0 )) || die "no running fdt instance for '$1' (aws/status.sh lists them)"
+  (( n == 1 )) || die "'$1' matches $n running instances; pass an instance id:"$'\n'"$(cut -f1-4 <<< "$rows")"
+  IFS=$'\t' read -r INST_ID INST_RUN INST_ROLE _ _ _ _ _ INST_IP _ <<< "$rows"
+  [[ "$INST_IP" != None ]] || INST_IP=""
+}
+
+# Host keys printed by cloud-init on the serial console (-----BEGIN SSH HOST KEY KEYS-----).
+console_host_keys() {
+  { aws ec2 get-console-output --instance-id "$1" --latest --query Output --output text 2>/dev/null
+    aws ec2 get-console-output --instance-id "$1" --query Output --output text 2>/dev/null
+  } | tr -d '\r' \
+    | sed -n '/-----BEGIN SSH HOST KEY KEYS-----/,/-----END SSH HOST KEY KEYS-----/p' \
+    | grep -oE '(ssh-ed25519|ecdsa-sha2-nistp[0-9]+|ssh-rsa) [A-Za-z0-9+/=]+' | sort -u
+}
+
+# Host keys from the instance's heartbeat (written with the instance role; second source).
+heartbeat_host_keys() {  # $1 = instance id, $2 = run id
+  aws s3 cp --only-show-errors "${S3_BASE}/status/$2/$1.json" - 2>/dev/null | python3 -I -c '
+import json, re, sys
+try:
+    keys = json.load(sys.stdin).get("ssh_host_keys") or []
+except ValueError:
+    keys = []
+for k in keys:
+    if re.fullmatch(r"(ssh-ed25519|ecdsa-sha2-nistp[0-9]+|ssh-rsa) [A-Za-z0-9+/=]+", k):
+        print(k)'
+}
+
+# Per-instance known_hosts under $FDT_KNOWN_HOSTS_DIR, filled from the serial console (cloud-init),
+# falling back to the heartbeat. Waits and retries; never accepts an unknown key blindly.
+# $1 = instance id, $2 = run id, $3 = tries (30 s apart, default 10). Prints the file path.
+fdt_known_hosts() {
+  local id="$1" run="$2" tries="${3:-10}" kh keys="" src i
+  kh="$FDT_KNOWN_HOSTS_DIR/$id"
+  if [[ -s "$kh" ]]; then echo "$kh"; return 0; fi
+  mkdir -p "$FDT_KNOWN_HOSTS_DIR" && chmod 700 "$FDT_KNOWN_HOSTS_DIR"
+  for (( i = 1; i <= tries; i++ )); do
+    src=console; keys="$(console_host_keys "$id")"
+    if [[ -z "$keys" ]]; then src=heartbeat; keys="$(heartbeat_host_keys "$id" "$run")"; fi
+    [[ -n "$keys" ]] && break
+    (( i < tries )) || break
+    log "host keys of $id not published yet (console, heartbeat); retrying in 30 s ($i/$tries)"
+    sleep 30
+  done
+  [[ -n "$keys" ]] || { log "no host keys for $id: refusing to connect"; return 1; }
+  awk -v h="$id" '{print h, $1, $2}' <<< "$keys" > "$kh.tmp" && mv "$kh.tmp" "$kh"
+  log "host keys of $id from the $src saved to $kh"
+  echo "$kh"
+}
+
+# ssh options for INST_ID/INST_IP (resolve_one first). Sets SSH_CMD (array).
+ssh_cmd() {
+  local kh
+  [[ -f "$FDT_SSH_KEY" ]] || die "no SSH key $FDT_SSH_KEY (run aws/ssh-key.sh, then launch again)"
+  [[ -n "$INST_IP" ]] || die "$INST_ID has no public IP"
+  kh="$(fdt_known_hosts "$INST_ID" "$INST_RUN" "${FDT_HOSTKEY_TRIES:-10}")" || exit 1
+  SSH_CMD=(ssh -i "$FDT_SSH_KEY" -o IdentitiesOnly=yes -o IdentityAgent=none
+    -o PasswordAuthentication=no -o KbdInteractiveAuthentication=no
+    -o HostKeyAlias="$INST_ID" -o UserKnownHostsFile="$kh" -o GlobalKnownHostsFile=/dev/null
+    -o StrictHostKeyChecking=yes -o ConnectTimeout=10 -o ServerAliveInterval=30
+    -o ServerAliveCountMax=4 -o LogLevel=ERROR "ubuntu@${INST_IP}")
+}
+
+port22_open() { timeout 5 bash -c "exec 3<>/dev/tcp/$1/22" 2>/dev/null; }
+
+operator_ip() { curl -fsS -m 5 https://checkip.amazonaws.com 2>/dev/null | tr -d '[:space:]'; }
+
+# Warn when FDT_SECURITY_GROUP_ID does not allow port 22 from this machine's public IP.
+check_ssh_rule() {
+  local ip cidrs
+  if [[ -z "${FDT_SECURITY_GROUP_ID:-}" ]]; then
+    log "SSH: FDT_SECURITY_GROUP_ID not set, port 22 is closed (owner setup: docs/AWS-TRAINING.md, 'Watching and controlling a run')"
+    return 1
+  fi
+  ip="$(operator_ip)" || true
+  [[ -n "$ip" ]] || { log "SSH: could not determine this machine's public IP"; return 1; }
+  # shellcheck disable=SC2016
+  cidrs="$(aws ec2 describe-security-groups --group-ids "$FDT_SECURITY_GROUP_ID" --output text \
+    --query 'SecurityGroups[0].IpPermissions[?IpProtocol==`tcp` && FromPort<=`22` && ToPort>=`22`].IpRanges[].CidrIp' 2>/dev/null)" \
+    || { log "SSH: cannot read security group $FDT_SECURITY_GROUP_ID"; return 1; }
+  if grep -qw -- "${ip}/32" <<< "$cidrs"; then
+    log "SSH: $FDT_SECURITY_GROUP_ID allows port 22 from this machine (${ip}/32)"
+  else
+    log "WARNING: $FDT_SECURITY_GROUP_ID allows port 22 only from [${cidrs//$'\t'/ }], not from this machine (${ip}/32); owner: aws/ssh-allow-ip.sh"
+    return 1
   fi
 }
