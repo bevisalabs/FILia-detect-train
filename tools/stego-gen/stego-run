@@ -1,0 +1,80 @@
+#!/bin/bash
+# Job runner inside the stego-gen container (see Dockerfile). Driven by eval/stego_tools.py.
+#
+#   stego-run versions                 print /opt/stego/versions.tsv
+#   stego-run JOBS.tsv RESULTS.tsv     run every job, one result line per job
+#
+# JOBS.tsv columns: job_id  action  tool  input  output  payload_file  passphrase
+#   empty fields are written as "-" (tab is whitespace to `read`, so empty fields would shift)
+#   action: embed (input + payload -> output), extract (input -> output),
+#           cover (input -> output re-encoded by the tool's own encoder without a message)
+# RESULTS.tsv columns: job_id  status  rc  seconds  message
+#   status: ok | failed | timeout | unsupported
+#
+# Each job gets STEGO_TIMEOUT seconds (default 60). Outputs are written to a temporary name
+# and renamed only on success, so a crashed or killed tool never leaves a half-written file.
+set -uo pipefail
+
+if [[ "${1:-}" == "versions" ]]; then cat /opt/stego/versions.tsv; exit 0; fi
+F5=(java --add-exports java.base/sun.security.provider=ALL-UNNAMED -cp /opt/stego/f5)
+
+run_job() {  # action tool in out payload pass ; output goes to $tmp
+  local action=$1 tool=$2 in=$3 tmp=$4 pay=$5 pass=$6
+  case "$tool:$action" in
+    steghide:embed)   steghide embed -q -f -cf "$in" -ef "$pay" -sf "$tmp" -p "$pass" ;;
+    steghide:extract) steghide extract -q -f -sf "$in" -xf "$tmp" -p "$pass" ;;
+    outguess:embed)   outguess -k "$pass" -d "$pay" "$in" "$tmp" ;;
+    outguess:extract) outguess -k "$pass" -r "$in" "$tmp" ;;
+    # OutGuess cannot run without a message. Its re-encode is libjpeg's default decode, then
+    # a default encode at quality 75; djpeg | cjpeg (libjpeg-turbo, bit-exact with IJG for the
+    # default integer DCT) reproduces it: on a test photo the two files differ only in the
+    # ~1,000 coefficients OutGuess changed. That makes the matched cover.
+    outguess:cover)   djpeg -ppm "$in" | cjpeg -quality 75 -outfile "$tmp" ;;
+    f5:embed)         "${F5[@]}" Embed -e "$pay" -p "$pass" "$in" "$tmp" ;;
+    f5:extract)       "${F5[@]}" Extract -e "$tmp" -p "$pass" "$in" ;;
+    f5:cover)         "${F5[@]}" Embed "$in" "$tmp" ;;
+    jphide:embed)     printf '%s\n%s\n' "$pass" "$pass" | jphide "$in" "$tmp" "$pay" ;;
+    jphide:extract)   printf '%s\n' "$pass" | jpseek "$in" "$tmp" ;;
+    jsteg:embed)      jsteg hide "$in" "$pay" "$tmp" ;;
+    jsteg:extract)    jsteg reveal "$in" "$tmp" ;;
+    jsteg:cover)      jsteg-cover "$in" "$tmp" ;;
+    *) return 99 ;;
+  esac
+}
+if [[ "${1:-}" == "--one" ]]; then shift; run_job "$@"; exit $?; fi
+[[ $# -eq 2 ]] || { echo "usage: stego-run JOBS.tsv RESULTS.tsv | stego-run versions" >&2; exit 2; }
+JOBS=$1
+RESULTS=$2
+T=${STEGO_TIMEOUT:-60}
+LOG=$(mktemp)
+: > "$RESULTS.part"
+
+while IFS=$'\t' read -r id action tool in out pay pass; do
+  [[ -z "$id" || "$id" == \#* ]] && continue
+  [[ "$pay" == - ]] && pay=""
+  [[ "$pass" == - ]] && pass=""
+  mkdir -p "$(dirname "$out")"
+  # F5 insists on a .jpg ending and never overwrites; keep the extension on the temp name
+  tmp="${out%.*}.part.${out##*.}"
+  rm -f "$tmp"
+  start=$(date +%s.%N)
+  # one child process per job, so `timeout` can kill the tool (and a JVM) on its own
+  timeout -k 5 "$T" "$0" --one "$action" "$tool" "$in" "$tmp" "$pay" "$pass" > "$LOG" 2>&1
+  rc=$?
+  secs=$(awk -v a="$start" -v b="$(date +%s.%N)" 'BEGIN{printf "%.3f", b-a}')
+  status=ok
+  if [[ $rc -eq 99 ]]; then status=unsupported
+  elif [[ $rc -eq 124 || $rc -eq 137 ]]; then status=timeout
+  elif [[ $rc -ne 0 ]]; then status=failed
+  # F5 exits 0 even when it fails: look at what it printed
+  elif [[ $tool == f5 ]] && grep -qE 'Capacity exhausted|file will not fit|Exception|Error' "$LOG"; then
+    status=failed
+  elif [[ ! -s "$tmp" ]]; then status=failed
+  fi
+  # jpseek creates its output with mode 000
+  if [[ $status == ok ]]; then chmod 0644 "$tmp"; mv -f "$tmp" "$out"; else rm -f "$tmp"; fi
+  msg=$(grep -v '^Picked up JAVA_TOOL_OPTIONS' "$LOG" | tail -n 3 | tr '\t\r\n' '   ' | cut -c1-300)
+  printf '%s\t%s\t%s\t%s\t%s\n' "$id" "$status" "$rc" "$secs" "$msg" >> "$RESULTS.part"
+done < "$JOBS"
+rm -f "$LOG"
+mv -f "$RESULTS.part" "$RESULTS"

@@ -1,0 +1,6 @@
+tool	version	licence	source	sha256
+steghide	0.5.1-debian15	GPL-2.0-or-later	snapshot.debian.org steghide_0.5.1.orig.tar.gz + steghide_0.5.1-15.debian.tar.xz	78069b7cfe9d1f5348ae43f918f06f91d783c2b3ff25af021e6a312cf541b47b,39bdb7287ac9ddd949da66f3a17ef3d7d38b4ad4911ad82e328437313db63289
+outguess	0.4	BSD-4-Clause	snapshot.debian.org outguess_0.4.orig.tar.gz	1279b05f3bb5e8956c6eb424db247e773440898310c10dbf9571e7b6afae5d60
+f5	westfeld-git-d08b5f8	GPL-2.0 (+IJG/Weeks encoder terms)	github.com/matthewgao/F5-steganography@d08b5f83dd6794e4081dacaf92bae7ed2f6ea232	fc82ff165e2c2bcc64f53d1b338cfcec85e123d609df213774fc6bb7c8bd5a53
+jphide	0.3-git-33a11e1	GPL-3.0	github.com/h3xx/jphs@33a11e1bad146f5e9c0d3fe6475812a1cedb9b7e	12c77e34e5d3c2847f3994abf2cf50d45e6bbc973b71638f5d22ee915d803c1e
+jsteg	1.1.0	MIT	github.com/lukechampine/jsteg v1.1.0	7a3cd00050a27583ae6935c5018fb9e8d54bdf39ee2a3d8eedcb9a61b2ba4529

@@ -12,7 +12,8 @@ matrix, and the first small-scale result.
 - `eval/matrix.py`: runs FILia over the index and writes the detection matrix;
   `eval/components.py`: which component a rule id belongs to; `eval/yara_bundle.py`: builds a
   FILia model bundle with an openly licensed YARA rule set for the YARA bet;
-  `eval/engines.py`: converts ClamAV and FILia sandbox results into extra-engine lines
+  `eval/engines.py`: converts ClamAV and FILia sandbox results into extra-engine lines;
+  `eval/stego_tools.py` + `tools/stego-gen/`: evaluation stego made with real tools (§9)
 - `tests/`: `uv run --group dev pytest` (no network, about a second)
 
 The corpus is **never committed, bundled into FILia or re-hosted**. The user fetches it.
@@ -543,3 +544,103 @@ write one engine line per flagged file (`{"path": …, "rule": "stego:<method>",
 `--engine stego=$R/stego.jsonl`. Report detections, false alarms per 100k **and seconds per
 file**: it stays off by default; the numbers decide whether it is worth offering at all (D6).
 
+## 9. Evaluation stego made with real tools (M6)
+
+M6 trains on stego **simulated** by conseal (J-UNIWARD, UERD, nsF5 in `prep/stego.py`). People
+use real programs, which leave other traces (Steghide swaps coefficient pairs, OutGuess corrects
+the histogram, F5 and jsteg re-encode with their own encoders). `eval/stego_tools.py` runs those
+programs on our own covers to measure M6 honestly and to give a baseline for later comparison.
+
+**Status: evaluation only.** The output goes into the test split only; do not train shipped
+weights on it without an owner decision (research report "JPEG steganography techniques
+detection and test data", M4). The tools are used **only at data-preparation time, inside the
+container**: they are never shipped with FILia, linked into it, vendored, or committed (no
+binaries, no sources, no images, no messages in git). Running a GPL program to make data does
+not put the data under the GPL.
+
+### Tools
+
+| Tool | Version (pin) | Licence | What it does | Matched cover |
+|---|---|---|---|---|
+| Steghide | 0.5.1 with Debian patches 0.5.1-15 (orig + debian tarballs, SHA-256) | GPL-2.0-or-later | swaps DCT coefficient pairs (graph matching), keeps first-order statistics; Rijndael-encrypted, zlib-compressed message | the cover (in place) |
+| OutGuess | 0.4 (Debian orig tarball, SHA-256; Debian's `--with-generic-jconfig`) | BSD-4-Clause | LSBs on a key-driven random walk, then corrects the histogram; decodes and re-encodes at QF 75 | `djpeg \| cjpeg -quality 75` (reproduces OutGuess's re-encode; on a test photo the files differ only in the ~1,000 coefficients OutGuess changed) |
+| F5 | Westfeld's Java code, `matthewgao/F5-steganography` @ d08b5f8 (SHA-256) | GPL-2.0 (+ IJG/Weeks encoder terms) | decrements absolute values with matrix encoding; decodes and re-encodes at QF 80 with its own encoder (file signature) | F5 without a message (same encoder) |
+| JPHide/JPSeek | 0.3, `h3xx/jphs` @ 33a11e1 (SHA-256), statically linked to its bundled IJG jpeg-8a | GPL-3.0 | Blowfish-driven pseudo-random LSB changes; in place; changes several thousand coefficients even for a tiny message | the cover (in place) |
+| jsteg | v1.1.0, `lukechampine/jsteg` (SHA-256; Go modules checked against `go.sum`) | MIT | sequential LSB of coefficients ∉ {0, 1}, luminance only; decodes and re-encodes at QF 75 | `jsteg-cover`: jsteg's encoder with no message (`tools/stego-gen/jsteg-cover.go`) |
+
+Pins: base image by digest, apt packages from one `snapshot.debian.org` date, every source
+archive by SHA-256 (the build fails on a mismatch); `/opt/stego/versions.tsv` in the image
+and `summary.json` of every run record versions, licences, sources and the image id. Two
+small changes to upstream code, both build-only: F5's encoder extends `java.awt.Canvas`
+instead of `Frame` (a Frame needs a display; it only owns a `MediaTracker`), and F5's stale
+demo `james/Jpeg.java` is not compiled.
+
+Left out: **Aletheia's simulators** (its JPEG simulators duplicate conseal's; its Octave/Matlab
+code is under separate licences and fetched at run time); **HILL, MiPOD, S-UNIWARD, WOW**
+(spatial methods, not JPEG-domain; conseal's JPEG methods J-MiPOD, F5, EBS, LSB belong in
+`prep/stego.py` instead); **OpenStego** and most app tools (write PNG); **PixelKnot** (Android
+app; the F5 algorithm is covered by F5); **stegseek** (a Steghide cracker, not an embedder; it
+could serve as an extra oracle later).
+
+### How it runs
+
+```bash
+docker build -t fdt-stego-gen:1 tools/stego-gen     # a few minutes, ~440 MB, local only
+```
+
+For every cover and tool the generator draws a ratio from `--ratios` (default 0.01, 0.02,
+0.05, 0.1, 0.2 bits per non-zero AC coefficient, all components; the unit `prep/stego.py`
+uses), writes `ratio × nzAC / 8` random bytes and, where the tool takes one, a random
+20-character passphrase. All of it derives from (`--seed`, cover id, tool); messages and
+passphrases are not stored, the index keeps the passphrase's SHA-256, the message length and
+the seed. Batches of covers run in containers with `--network=none`, the caller's non-root
+uid (never root), read-only root, no capabilities, `no-new-privileges`, memory/CPU/pid limits
+and `--timeout` seconds per tool run. Then every message is extracted again with the same tool
+and passphrase and compared byte for byte (`--verify-fraction`, default 1.0). A file that does
+not round-trip, a capacity error or a timeout goes to `failures.jsonl` and the run goes on.
+OutGuess and JPHide refuse greyscale JPEGs (all `prep.covers` tiles are greyscale): reported as
+`unsupported_greyscale`; they are exercised on the full-size colour photos. Output bytes are
+reproducible except Steghide's (it draws from `/dev/urandom`); the index has every file's
+SHA-256.
+
+Two inputs, one per output directory:
+
+- `--covers WORK`: the tiles `prep.covers` wrote (default `--splits test`, so nothing M6 saw).
+- `--images RAW`: the full-size JPEGs `prep.fetch` downloaded. Their split is computed as
+  `prep.covers` does, so pass the same `--prep-seed` and `--eval-only-families` as the prep run;
+  only images whose tiles are in `--splits` are used. Real tools work on whole files, so this is
+  the realistic case. `--crop 256` also cuts one 256 × 256 luminance window (same place in the
+  cover, its stego files and matched covers) out of the DCT coefficients **without
+  re-compression**, so the changes stay exact; windows with no changed coefficient are dropped
+  (jsteg writes from the top left) and `changed_coefficients` is recorded per crop.
+
+Output: `covers/<split>/<id>.jpg`, `covers/<split>/<id>~<tool>.jpg` (matched covers),
+`stego/<tool>/<split>/<id>.jpg`, `covers.jsonl`, `stego.jsonl` (cover id, tool, tool version,
+payload bytes, ratio, bpnzAC, passphrase SHA-256, seed, SHA-256, verified, seconds),
+`failures.jsonl`, `summary.json` (per tool: ok, failures by kind, ok/failed per ratio). This is
+the layout `prep.shards` reads; `--allow-incomplete` keeps covers on which some tool failed:
+
+```bash
+ROOT=/data/fdt; W=$ROOT/work/v1-256           # the prep run's work dir and raw dir
+uv run --frozen --group prep python -I -m eval.stego_tools --covers $W --out $ROOT/eval/rt-tiles
+uv run --frozen --group prep python -I -m prep.shards --work $ROOT/eval/rt-tiles \
+    --out $ROOT/datasets/v1-256-realtools-tiles --allow-incomplete
+uv run --frozen --group prep python -I -m eval.stego_tools --images $ROOT/untrusted/raw \
+    --eval-only-families "$FDT_EVAL_ONLY_FAMILIES" --crop 256 --out $ROOT/eval/rt-full
+uv run --frozen --group prep python -I -m prep.shards --work $ROOT/eval/rt-full/crops \
+    --out $ROOT/datasets/v1-256-realtools-crops --allow-incomplete
+```
+
+Both datasets hold only the test split, with classes `cover` plus the tool names. M6's classes
+differ, so score them as binary (stego = 1 − P(cover)), with each tool's stego against its
+**matched** cover, at the release gate's false-alarm rate; an M6 scoring script for a foreign
+dataset is still to be written. Throughput on the 10-vCPU test machine (`--jobs 4`): 24 tiles
+× 5 tools in 33 s, 8 Open Images photos × 5 tools (with crops) in 20 s; F5's JVM start
+(~1–3 s per call, three calls per file) dominates, so a few thousand covers take well under an
+hour on a 32-vCPU prep instance.
+
+First check (18 December, smoke tiles + 8 starter photos, all ratios, everything verified):
+Steghide 24/24 tiles and 8/8 photos, F5 24/24 and 8/8, jsteg 21/24 and 6/8 (failures: 0.2
+bpnzAC exceeds its capacity), JPHide 8/8 photos, OutGuess 5/8 photos (failures at 0.05–0.2:
+OutGuess's capacity is only a few percent of the usable bits). No round-trip mismatches. These
+are tooling checks, not results.

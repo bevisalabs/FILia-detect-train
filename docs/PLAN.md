@@ -106,8 +106,11 @@ concept:
   (case, quoting, `${IFS}`, `$'\x..'`, base64, homoglyphs, invisible characters, mixed separators);
 - media: payload appending after every end marker and inside every free-form box/chunk (also after
   benign Motion Photo trailers), metadata injection with exiftool and mutagen, polyglots with Mitra,
-  size-field lies and mutations, stego with conseal (J-UNIWARD, UERD, nsF5, HILL, MiPOD), Aletheia,
-  steghide, OpenStego, stegano (audio embedding deferred);
+  size-field lies and mutations, stego with conseal (J-UNIWARD, UERD, nsF5; HILL and MiPOD are
+  spatial methods and do not apply to the JPEG model), stegano (audio embedding deferred);
+  real-tool JPEG stego (Steghide, OutGuess, F5, JPHide, jsteg) is generated in a pinned
+  container for **evaluation only** (`eval/stego_tools.py`, EVALUATION.md §9); the tools are
+  never shipped;
 - compressed data: payloads placed inside deflate streams, JPEG scans and H.264 NAL units,
   corrupted Huffman and quantisation tables, mutated parameter sets (fuzzer-style mutation of
   clean files), so M7 learns "broken or carrying something" at bitstream level.
