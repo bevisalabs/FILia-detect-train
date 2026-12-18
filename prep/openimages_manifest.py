@@ -43,6 +43,10 @@ LICENCE_MAP = {
     "https://creativecommons.org/licenses/by/2.0/": "CC-BY-2.0",
 }
 MAX_IMAGE_BYTES = 30 * 1024 * 1024
+# The train split's metadata CSV is 3.35 GB (2018_04); the cap only guards against a runaway download.
+MAX_CSV_BYTES = 6 * 1024**3
+# Columns kept per row: the train CSV has ~9 M rows, full dicts would need ~10 GB of RAM.
+KEEP = ("ImageID", "Author", "Title", "OriginalLandingURL")
 UA = {"User-Agent": "filia-detect-train-prep/0.1"}
 
 
@@ -75,14 +79,14 @@ def main(argv: list[str] | None = None) -> int:
     csv_path = work / f"{args.subset}-metadata.csv"
     if not csv_path.exists():
         print(f"downloading metadata CSV for {args.subset} ...", file=sys.stderr)
-        fetch(CSV_URLS[args.subset], csv_path, max_bytes=2 * 1024**3)
+        fetch(CSV_URLS[args.subset], csv_path, max_bytes=MAX_CSV_BYTES)
 
     rows = []
     with open(csv_path, newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
             lic = LICENCE_MAP.get(row.get("License", ""))
             if lic and row.get("Subset", args.subset) == args.subset:
-                rows.append((row, lic))
+                rows.append(({k: row.get(k, "") for k in KEEP}, lic))
     rows.sort(key=lambda r: r[0]["ImageID"])
     random.Random(args.seed).shuffle(rows)
     rows = rows[: args.n]
