@@ -26,10 +26,12 @@ follow.
    `MaxSpotInstanceCountExceeded` or `InsufficientInstanceCapacity` everywhere, stop that step and
    report the exact error, the API action and what you need (see §9). Do not try workarounds such
    as other accounts, other regions, bigger instance families or public buckets.
-5. **Only these instance types:** GPU `g5.xlarge`, `g6.xlarge`, `g6.2xlarge`, `g5.2xlarge` (in that
-   order; `g6e.xlarge` only for a final 512² run if the owner asks for speed). CPU prep
-   `c7a.16xlarge`, `c7i.16xlarge`, `c6a.16xlarge`, `c6i.16xlarge`. Never p4d, p5 or anything with
-   more than one GPU.
+5. **Only these instance types:** GPU: the types of the `FDT_PROFILE` profiles in
+   [AWS-TRAINING.md, "Choosing the instance type"](AWS-TRAINING.md#choosing-the-instance-type).
+   Use `default` (`g5.xlarge`, `g6.xlarge`, `g6.2xlarge`, `g5.2xlarge`, in that order) unless the owner
+   names `cheap` (`g6.xlarge`, `g4dn.xlarge`, `g6.2xlarge`, `g4dn.2xlarge`, Spot only) or `fast`
+   (`g6e.xlarge`, `g7.2xlarge`). CPU prep `c7a.16xlarge`, `c7i.16xlarge`, `c6a.16xlarge`,
+   `c6i.16xlarge`. Never p4d, p5, g7e or anything with more than one GPU.
 6. **Nothing may keep running when you finish**, whether you succeed or fail. Phase 8 is not
    optional.
 7. **Data and licences.** Download data only from the sources in `data/*.toml` manifests (or
@@ -56,7 +58,19 @@ Create the config (it is git-ignored) and set a globally unique bucket name. A g
 cp -n aws/config.env.example aws/config.env
 acct=$(aws sts get-caller-identity --query Account --output text)
 sed -i "s/^FDT_BUCKET=.*/FDT_BUCKET=filia-detect-train-${acct}-eu-north-1/" aws/config.env
-grep -E '^(AWS_REGION|FDT_BUCKET|FDT_TRAIN_INSTANCE_TYPES|FDT_TRAIN_MAX_HOURS)=' aws/config.env
+grep -E '^(AWS_REGION|FDT_BUCKET|FDT_PROFILE|FDT_TRAIN_INSTANCE_TYPES|FDT_TRAIN_MAX_HOURS)=' aws/config.env
+```
+
+**Choose the instance type here.** It is one setting: `FDT_PROFILE=default` (g5.xlarge Spot,
+≈ 4.3 h and ≈ US$2.6 per 256² run), `cheap` or `fast`. The table, the reasoning and the expected
+cost per run are in
+[AWS-TRAINING.md, "Choosing the instance type"](AWS-TRAINING.md#choosing-the-instance-type).
+Set it in `aws/config.env` (`sed -i 's/^FDT_PROFILE=.*/FDT_PROFILE=default/' aws/config.env`;
+an older config without that line keeps its own `FDT_TRAIN_INSTANCE_TYPES`), then check what would
+launch without calling AWS:
+
+```bash
+FDT_DRY_RUN=1 aws/launch_train.sh    # prints types, market, fallback, max hours, worst case in US$
 ```
 
 Leave every other value at its default unless a step below says otherwise. Values must not
@@ -143,8 +157,10 @@ grep img_per_s results/bench-g5/train_log.jsonl | tail -3
   is above 8 h or the cost above the per-run budget, report before continuing.
 - If the run fails with a CUDA/driver error (see `results/bench-g5/logs/`), don't retry with other
   settings. Report it (§9): the fix is a torch or AMI pin, which is a code change for the owner.
-- Optional: repeat with `FDT_TRAIN_INSTANCE_TYPES=g6.xlarge FDT_RUN_ID=bench-g6`; if g6 is
-  cheaper per run (price/h ÷ img/s), put it first in `FDT_TRAIN_INSTANCE_TYPES`.
+- Optional: benchmark the other candidates with the loop in
+  [AWS-TRAINING.md, "Confirming the estimate"](AWS-TRAINING.md#confirming-the-estimate-kf5-benchmark-per-type)
+  (≈ US$1–2 for all five). Compare US$ per run (price per hour ÷ img/s), not price per hour.
+  If another type is cheaper per run, report it; the owner changes the profile order.
 
 ## 6. Train
 

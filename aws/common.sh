@@ -8,8 +8,18 @@ REPO_DIR="$(cd "$AWS_DIR/.." && pwd)"
 log() { printf '[%(%H:%M:%S)T] %s\n' -1 "$*" >&2; }
 die() { log "ERROR: $*"; exit 1; }
 
+# Names of variables the caller set in the environment (before load_config); see apply_train_profile.
+declare -A FDT_FROM_ENV=()
+for _v in FDT_TRAIN_INSTANCE_TYPES FDT_TRAIN_MAX_HOURS FDT_ONDEMAND_FALLBACK; do
+  [[ -n "${!_v+x}" ]] && FDT_FROM_ENV[$_v]=1
+done
+unset _v
+
 load_config() {
   local cfg="${FDT_CONFIG:-$AWS_DIR/config.env}"
+  if [[ "${FDT_DRY_RUN:-0}" == 1 && ! -f "$cfg" && -z "${FDT_CONFIG:-}" ]]; then
+    cfg="$AWS_DIR/config.env.example"   # a dry run works in a fresh checkout
+  fi
   [[ -f "$cfg" ]] || die "missing $cfg (copy aws/config.env.example)"
   # env vars set by the caller win over the file
   local line key
@@ -22,6 +32,7 @@ load_config() {
     fi
   done < "$cfg"
   : "${AWS_REGION:?}" "${FDT_BUCKET:?}" "${FDT_PREFIX:?}"
+  if [[ "${FDT_DRY_RUN:-0}" == 1 ]]; then S3_BASE="s3://${FDT_BUCKET}/${FDT_PREFIX}"; return 0; fi
   [[ "$FDT_BUCKET" != change-me* ]] || die "set FDT_BUCKET in $cfg"
   export AWS_REGION AWS_DEFAULT_REGION="$AWS_REGION"
   S3_BASE="s3://${FDT_BUCKET}/${FDT_PREFIX}"
@@ -158,4 +169,51 @@ launch_and_watch() {
     fi
     die "instance stopped without done marker (reason $reason). See ${S3_BASE}/logs/ and runs/*/logs/"
   done
+}
+
+# ---------------------------------------------------------------- GPU training profiles
+# FDT_PROFILE=cheap|default|fast picks the GPU types, the on-demand fallback and the hard stop in
+# one setting (docs/AWS-TRAINING.md, "Choosing the instance type"). Empty = no profile: the values
+# from aws/config.env are used unchanged. A variable set in the caller's environment always wins
+# over the profile; the profile wins over aws/config.env. Training arguments (batch size, AMP)
+# are the same for every profile, so runs stay comparable.
+#
+# eu-north-1 on-demand USD/h from the AWS price list published 2026-12-17. Used only for the
+# worst-case line below; re-check before relying on it.
+declare -A FDT_OD_PRICE=(
+  [g4dn.xlarge]=0.558 [g4dn.2xlarge]=0.798 [g5.xlarge]=1.067 [g5.2xlarge]=1.285
+  [g6.xlarge]=0.854 [g6.2xlarge]=1.037 [g6e.xlarge]=1.974 [g6e.2xlarge]=2.378 [g7.2xlarge]=2.673
+)
+
+apply_train_profile() {
+  local types hours fallback
+  case "${FDT_PROFILE:-}" in
+    "") return 0 ;;
+    default) types="g5.xlarge g6.xlarge g6.2xlarge g5.2xlarge"; hours=12; fallback=1 ;;
+    cheap)   types="g6.xlarge g4dn.xlarge g6.2xlarge g4dn.2xlarge"; hours=14; fallback=0 ;;
+    fast)    types="g6e.xlarge g7.2xlarge"; hours=5; fallback=1 ;;
+    *) die "unknown FDT_PROFILE '${FDT_PROFILE}' (use cheap, default or fast)" ;;
+  esac
+  [[ -n "${FDT_FROM_ENV[FDT_TRAIN_INSTANCE_TYPES]:-}" ]] || FDT_TRAIN_INSTANCE_TYPES="$types"
+  [[ -n "${FDT_FROM_ENV[FDT_TRAIN_MAX_HOURS]:-}" ]] || FDT_TRAIN_MAX_HOURS="$hours"
+  [[ -n "${FDT_FROM_ENV[FDT_ONDEMAND_FALLBACK]:-}" ]] || FDT_ONDEMAND_FALLBACK="$fallback"
+  export FDT_TRAIN_INSTANCE_TYPES FDT_TRAIN_MAX_HOURS FDT_ONDEMAND_FALLBACK
+}
+
+# Upper bound for one instance: every hour up to the hard stop at the dearest on-demand type of
+# the list. Warns when that exceeds FDT_RUN_BUDGET_USD (default 15, the per-run budget). A
+# relaunch after a Spot interruption starts a new instance with a new hard stop.
+check_train_budget() {
+  local t p max=0 unknown=""
+  for t in $FDT_TRAIN_INSTANCE_TYPES; do
+    p="${FDT_OD_PRICE[$t]:-}"
+    if [[ -z "$p" ]]; then unknown+=" $t"; continue; fi
+    awk -v a="$p" -v b="$max" 'BEGIN{exit !(a>b)}' && max="$p"
+  done
+  local worst
+  worst="$(awk -v p="$max" -v h="${FDT_TRAIN_MAX_HOURS:-12}" 'BEGIN{printf "%.2f", p*h}')"
+  log "worst case per instance: US\$${worst} (${FDT_TRAIN_MAX_HOURS:-12} h at US\$${max}/h on-demand)${unknown:+; no price for:$unknown}"
+  if awk -v w="$worst" -v b="${FDT_RUN_BUDGET_USD:-15}" 'BEGIN{exit !(w>b)}'; then
+    log "WARNING: worst case exceeds the per-run budget of US\$${FDT_RUN_BUDGET_USD:-15}; a normal 256² run costs far less (see docs/AWS-TRAINING.md), but watch it"
+  fi
 }

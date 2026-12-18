@@ -16,7 +16,7 @@ inside FILia. How that is tested is in [`CPU-INFERENCE-TEST-PLAN.md`](CPU-INFERE
 | | Choice | Why |
 |---|---|---|
 | Region | **eu-north-1 (Stockholm)** | Cheapest of the regions checked. On 2026-12-17 its on-demand prices were 15% below Frankfurt and only 6% above us-east-1, and its GPU Spot prices were 46–63% below on-demand in every zone (Frankfurt's ranged more widely, us-east-1's were only 4–32% off). g5, g6, g6e and c7a are all offered there. |
-| GPU instance | **g5.xlarge** (1× A10G 24 GB, 4 vCPU, 16 GiB), **Spot**, falling back to g6.xlarge | EfficientNet-B0 training is limited by memory bandwidth. The A10G (600 GB/s) finishes a run in about 60% of the L4's (300 GB/s) time. In Stockholm a g6.xlarge Spot run costs about the same as a g5.xlarge one, but takes 7 h instead of 4 h. The cheapest size is enough because the GPU box does no data preparation. |
+| GPU instance | **g5.xlarge** (1× A10G 24 GB, 4 vCPU, 16 GiB), **Spot**, falling back to g6.xlarge. Switch with `FDT_PROFILE=cheap\|default\|fast` ([Choosing the instance type](#choosing-the-instance-type)) | EfficientNet-B0 training is limited by memory bandwidth. The A10G (600 GB/s) finishes a run in about 60% of the L4's (300 GB/s) time. In Stockholm a g6.xlarge Spot run costs about the same as a g5.xlarge one, but takes 7 h instead of 4 h. The cheapest size is enough because the GPU box does no data preparation. |
 | Prep instance | **c7a.16xlarge Spot** (64 physical cores), or a laptop for 256² datasets | Stego embedding is the only heavy CPU step. About 1 h on 64 cores for 100k covers at 512², for about US$1. |
 | Cost per M6 run (256² tiles, 25 epochs, 100k covers × 4 classes) | **≈ US$2.5–2.6 Spot (€2.4)**, ≈ US$4.4 on-demand | ≈ 4.1 GPU-h *(estimate)* |
 | Tuning campaign (5–10 runs at 256² + 1 final run at 512², prep, storage) | **≈ US$25–40 Spot (€23–38)**, ≈ US$44–70 on-demand | Details below |
@@ -157,7 +157,8 @@ uv run python -I -m train.m6_jpeg_stego --data /tmp/fdt/datasets/smoke --run-dir
    aws/results.sh bench-g5      # img_per_s is in train_log.jsonl
    ```
 
-   Repeat with `g6.xlarge` if you want to check the ranking below on your own data.
+   To compare several types, use the loop in
+   [Confirming the estimate](#confirming-the-estimate-kf5-benchmark-per-type).
 
 2. **Full run:**
 
@@ -211,6 +212,159 @@ aws/cleanup.sh --delete-ckpt   # drop checkpoints of finished runs (≈ 50 MB ea
 # to remove everything: aws s3 rm --recursive s3://$FDT_BUCKET/$FDT_PREFIX/ ; delete the bucket,
 # the role/instance profile fdt-ec2-training in IAM
 ```
+
+## Choosing the instance type
+
+Status: 2026-12-18, eu-north-1. On-demand prices come from AWS's own price list (published
+2026-12-17T23:15Z). Spot prices per AZ come from DoiT (read 2026-12-18), interruption bands
+from the AWS Spot Advisor data file. **Throughput figures are estimates until the benchmark
+below has run on each type.** No instance was started to write this section.
+
+### One setting
+
+Set `FDT_PROFILE` in `aws/config.env`, or put it in front of one command:
+
+```bash
+FDT_PROFILE=default aws/launch_train.sh      # g5.xlarge first (the primary pick)
+FDT_PROFILE=cheap   aws/launch_train.sh      # L4/T4, Spot only: lowest price per hour, slower
+FDT_PROFILE=fast    aws/launch_train.sh      # L40S / RTX PRO 4500: result in ≈ 3–4 h
+FDT_DRY_RUN=1 FDT_PROFILE=fast aws/launch_train.sh   # print what would launch; no AWS call, no cost
+```
+
+| `FDT_PROFILE` | `FDT_TRAIN_INSTANCE_TYPES` (tried in order) | `FDT_ONDEMAND_FALLBACK` | `FDT_TRAIN_MAX_HOURS` |
+|---|---|---|---|
+| *(empty, the default)* | whatever `aws/config.env` says (the example: `g5.xlarge g6.xlarge g6.2xlarge g5.2xlarge`) | from config (1) | from config (12) |
+| `default` | `g5.xlarge g6.xlarge g6.2xlarge g5.2xlarge` | 1 | 12 |
+| `cheap` | `g6.xlarge g4dn.xlarge g6.2xlarge g4dn.2xlarge` | **0** (Spot only: on-demand L4/T4 runs cost more than on-demand g5) | 14 |
+| `fast` | `g6e.xlarge g7.2xlarge` | 1 | 5 |
+
+- The profile sets only these three values. A variable you set in the environment wins over the
+  profile, and the profile wins over `aws/config.env`. So
+  `FDT_PROFILE=fast FDT_TRAIN_MAX_HOURS=14` is a fast 512² run.
+- `FDT_TRAIN_ARGS` (batch size 64, bf16 AMP, 25 epochs) stays the same for every profile, so runs
+  on different GPUs give comparable models. The T4 has no bf16; the trainer falls back to fp16
+  with a gradient scaler by itself.
+- Without a profile nothing changes: the launcher behaves exactly as before.
+- Before every launch (and in a dry run), `launch_train.sh` prints the **worst case per
+  instance**: the hard stop × the dearest on-demand price in the list. It warns if that exceeds
+  `FDT_RUN_BUDGET_USD` (default 15). The warning does not block. The default list warns too
+  (12 h × g5.2xlarge on-demand = US$15.42), but a normal 256² run costs a fraction of that.
+- All other guards stay as they were: the hard stop at boot, power-off on error and when done,
+  terminate-on-shutdown, `FDT_MAX_RELAUNCHES` and `aws/cleanup.sh`.
+- Only one launcher line changes per type, and the result is in the same bucket layout. You can
+  switch between profiles from run to run.
+
+### Recommendation per workload
+
+| Workload | Pick | Price (eu-north-1) | Why |
+|---|---|---|---|
+| (a) Data prep (stego embedding, shards) | **c7a.16xlarge Spot** (unchanged; fallback c7i/c6a/c6i.16xlarge) | on-demand US$3.52/h; Spot ≈ US$0.71–0.93/h (2026-12-17), band 5–10% | 64 physical cores (c7i has 32 cores / 64 threads). About 1 h for 100k covers at 256², so ≈ US$1. A 256² dataset can also be built on a laptop. |
+| (b) M6 CNN, GPU | **g5.xlarge Spot** (`default`); cheaper: `cheap`; faster: `fast` | see the tables below | Lowest or near-lowest cost per run in every market, and ≈ 4 h. |
+| (c) M1 / M3 (logistic regression, LightGBM) | **no extra instance**: a laptop, or `FDT_EXTRA_MODELS="m1_names m3_structure"` on the M6 box | a few cents on the GPU box | Demos run in 33 s and 4 s on 4 vCPU. If they ever need a box of their own: c7a.xlarge (US$0.22/h on-demand). |
+| (d) CPU inference benchmarks ([test plan](CPU-INFERENCE-TEST-PLAN.md)) | **c7i.xlarge on-demand** (R2, x86 with AVX-512), **c7g.xlarge on-demand** (R3, ARM64) | US$0.191/h and US$0.155/h | Same hardware every time, so numbers are reproducible. On-demand, because a Spot interruption in a timing run costs more in time than it saves; an hour costs US$0.2. |
+
+### (b) M6 on the GPU: cost per full run, not per hour
+
+A full run is the plan's size: 100k covers × 4 classes × 25 epochs = 10M samples at 256²
+(×1.03 for validation), plus 0.25 h for boot, `uv sync` and data sync. Spot adds 10% for redone
+work after interruptions. Throughput is scaled from the A10G anchor (≈ 715 img/s, as KF5
+expects) by memory bandwidth, as in the section on throughput further down.
+
+| Instance | GPU (memory, bandwidth) | vCPU / RAM | On-demand $/h | Spot $/h per AZ | Spot band | **img/s at 256²** *(est.)* | **h/run** | **$/run Spot** | **$/run on-demand** |
+|---|---|---|---|---|---|---|---|---|---|
+| g4dn.xlarge | T4 (16 GB, 320 GB/s, no bf16) | 4 / 16 | 0.558 | 0.217 (1b), 0.230 (1a), 0.251 (1c) | 15–20% | ≈ 300 (250–400) | ≈ 9.8 | 2.3–2.7 | 5.5 |
+| g6.xlarge | L4 (24 GB, 300 GB/s) | 4 / 16 | 0.854 | 0.325 (1b), 0.418 (1a) | > 20% | ≈ 410 | ≈ 7.2 | 2.6–3.3 | 6.2 |
+| g6.2xlarge | L4 | 8 / 32 | 1.037 | 0.329 (1b), 0.406 (1a) | 15–20% | ≈ 410 | ≈ 7.2 | 2.6–3.2 | 7.5 |
+| **g5.xlarge** | **A10G (24 GB, 600 GB/s)** | 4 / 16 | **1.067** | **0.561 (1b), 0.572 (1c)** | > 20% | **≈ 715** (KF5: ≈ 700) | **≈ 4.3** | **2.6–2.7** | **4.5** |
+| g5.2xlarge | A10G | 8 / 32 | 1.285 | 0.610 (1c), 0.650 (1b) | > 20% | ≈ 715 | ≈ 4.3 | 2.9–3.0 | 5.5 |
+| g7.2xlarge | RTX PRO 4500 Blackwell (32 GB GDDR7, ≈ 735–800 GB/s *unverified*) | 8 / 32 | 2.673 | 0.684 (1b), 0.689 (1a) | not published | ≈ 850 (750–1,000) *unverified* | ≈ 3.6 | 2.7 | 9.7 |
+| g6e.xlarge | L40S (48 GB, 864 GB/s) | 4 / 32 | 1.974 | 0.958 (1a), 1.118 (1b) | > 20% | ≈ 1,100 | ≈ 2.9 | 3.0–3.5 | 5.6 |
+| g7e.2xlarge | RTX PRO 6000 Blackwell (96 GB) | 8 / 64 | 4.852 | 2.222 (1a), 2.702 (1c) | not published | ≈ 1,600 *unverified* | ≈ 2.0 | 5.0–6.1 | 9.9 |
+
+At 512² every run takes ≈ 4× as long: g5.xlarge ≈ 16 h, ≈ US$10 Spot and **≈ US$17 on-demand,
+above the US$15 per-run limit**. On-demand is within the limit at 512² for none of the types
+(g6e.xlarge ≈ US$21, g7.2xlarge ≈ US$37). A 512² run is a Spot-only run: set
+`FDT_ONDEMAND_FALLBACK=0` and raise `FDT_TRAIN_MAX_HOURS` (20 on g5, 14 on g6e).
+
+**The three picks:**
+
+| | Profile | Instance | img/s (256²) | h per run | US$ per run Spot / on-demand | Budget fit (US$15 per run, US$60 in total) |
+|---|---|---|---|---|---|---|
+| **Primary** | `default` | **g5.xlarge Spot** | ≈ 715 | ≈ 4.3 | **≈ 2.6 / 4.5** | ≈ 6 % of the per-run cap. Even on-demand fallback stays at a third of it. US$60 pays for ≈ 20 Spot runs, or a 10-run campaign + a 512² Spot run + prep with room to spare. |
+| Cheaper fallback | `cheap` | g6.xlarge Spot (then g4dn.xlarge) | ≈ 410 (T4 ≈ 300) | ≈ 7.2 (T4 ≈ 10) | ≈ 2.6–3.3 / *(no on-demand)* | Lowest price per hour (US$0.22–0.42), but per run it only beats g5 in the cheapest AZ (1b), by cents. Use it when g5 has no Spot capacity, or for long low-priority runs. The T4 run breaks KF5's "≤ 8 h". |
+| Faster | `fast` | g6e.xlarge (then g7.2xlarge) | ≈ 1,100 (g7 ≈ 850) | ≈ 2.9 (g7 ≈ 3.6) | ≈ 3.0–3.5 / 5.6 (g7: 2.7 / 9.7) | Fits the per-run cap at 256² in both markets. US$60 pays for ≈ 15 Spot runs. At 512²: Spot only (≈ US$11–13). |
+
+**Why this ranking:**
+
+- **g5.xlarge is the only type that is cheap in both markets.** Spot runs on all types cost
+  US$2.3–3.5, so the Spot price does not decide much. When the launcher falls back to on-demand,
+  g5.xlarge is the cheapest per run (US$4.5 against US$5.5–9.7), because it is fast enough to
+  pay back its higher hourly price.
+- **"Cheap per hour" is not "cheap per run".** The T4 (g4dn) costs a third of a g5 per hour but
+  needs ≈ 2.3× as long. EfficientNet-B0 is limited by memory bandwidth, and the T4 also throttles
+  at 70 W. Long runs are exposed to more Spot interruptions, and every relaunch costs ≈ 15 min
+  of boot plus up to 10 min of lost work.
+- **xlarge vs 2xlarge.** The trainer reads shards in one background thread (`ShardStream`) and
+  does the inverse DCT and the augmentation on the GPU, so it uses one core for data, plus one
+  for the training loop. 4 vCPUs are enough even for the L40S (≈ 1,100 img/s ≈ 140 MB/s of
+  decompressed int16 coefficients, well within one core's zlib speed). The 2xlarge sizes cost
+  20–40% more for no speed gain. They are in the lists only for Spot capacity. g7 has no xlarge
+  size.
+- **Batch size and AMP stay fixed** (`--batch-size 64 --amp bf16`). A bigger batch on the
+  48 GB L40S would raise its throughput a little, but it changes the optimisation (learning rate,
+  BN statistics), and runs would no longer be comparable. The data loader has no worker
+  setting. If the benchmark shows a fast GPU starved for data (img/s far below the table, GPU
+  utilisation low), that is the place to add parallel shard reading.
+- **Interruption risk.** Most G types in Stockholm sit in the "> 20%" band (g4dn.xlarge and
+  g6.2xlarge 15–20%). With checkpoints every 10 min, an interruption costs ≈ 25 min; the +10% in
+  the table covers about two per run. g5 is offered only in 1b and 1c, g6/g6e only in 1a and 1b,
+  g4dn in all three: list subnets in all three AZs (`FDT_SUBNET_IDS`).
+- **Newer families in Stockholm.** On 2026-12-17 the price list also has g7 (RTX PRO 4500
+  Blackwell, from 2xlarge, US$2.67/h), g7e (RTX PRO 6000 Blackwell, from 2xlarge, US$4.85/h),
+  g6f (fractions of an L4: too small), gr6 (L4 with more RAM: no gain) and p5.4xlarge (one H100,
+  US$7.36/h on-demand). g7.2xlarge Spot is very cheap (−74%), so it is in `fast` as the second
+  choice, but its bandwidth and throughput are **not verified**: benchmark it first. g7e and p5
+  cost more per run than g6e and are not in any profile. p5 also needs a P-instance quota and is
+  excluded by the agent rules.
+- **Availability.** Every candidate above is offered in eu-north-1, so no other region is needed.
+  The A100 exists there only as p4d.24xlarge (8 GPUs), which is overkill (see below). Trainium
+  and Inferentia (trn/inf2) would need a port of the trainer and are not considered.
+
+**Quotas.** All the GPU types above (g4dn, g5, g6, g6e, g7, g7e) count against the two "G and VT"
+vCPU quotas: *"All G and VT Spot Instance Requests"* and *"Running On-Demand G and VT instances"*.
+xlarge = 4 vCPUs, 2xlarge = 8. The `fast` profile needs **8** because g7 has no xlarge, and so
+does running two xlarge benchmarks at once. Request 8 in both (see step 1).
+
+### Confirming the estimate: KF5 benchmark per type
+
+Run the same 600-step benchmark (FILia TESTING.md part K, KF5) on each candidate. It needs the
+`v1-256` dataset. Each run takes ≈ 15–20 min of instance time, mostly boot, and costs
+≈ US$0.10–0.30 on Spot (≈ US$0.80 for g7.2xlarge on-demand). All five candidates together cost
+about US$1–2.
+
+```bash
+for t in g5.xlarge g6.xlarge g4dn.xlarge g6e.xlarge g7.2xlarge; do
+  FDT_RUN_ID="bench-${t%%.*}" FDT_DATASET=v1-256 FDT_TRAIN_INSTANCE_TYPES="$t" FDT_TRAIN_MAX_HOURS=1 \
+  FDT_TRAIN_ARGS="--epochs 1 --max-steps 600 --log-every 100 --no-export" aws/launch_train.sh
+done
+for r in bench-g5 bench-g6 bench-g4dn bench-g6e bench-g7; do
+  aws/results.sh "$r" >/dev/null
+  printf '%-11s %s\n' "$r" "$(grep img_per_s "results/$r/train_log.jsonl" | tail -1)"
+done
+aws/cleanup.sh                     # must report "no fdt instances running"
+```
+
+- The launches run one after another. Each `launch_train.sh` waits until its instance has
+  finished. `FDT_TRAIN_MAX_HOURS=1` caps a stuck benchmark at one hour.
+- `img_per_s` in the last line is the average over the 600 steps since the start of the epoch
+  (warm-up included). Take it as the type's throughput.
+- Per type: `hours = 400000 × 25 / img_per_s / 3600 + 0.25`; `US$ per run = hours × price per
+  hour` (Spot: × 1.1). Prices: `aws ec2 describe-spot-price-history --instance-types <type>
+  --product-descriptions Linux/UNIX --start-time $(date -u +%FT%T)`.
+- The type with the lowest US$ per run (Spot, and on-demand if you use the fallback) goes first
+  in its profile. A changed order is a one-line change in `apply_train_profile` in `aws/common.sh`.
+- Expected: A10G ≈ 700 img/s (KF5). If the T4 run fails at once with a CUDA error, the PyPI
+  torch build has no kernels for the T4 (sm_75, *unverified*); drop g4dn from `cheap`.
 
 ## Instance recommendation and cost estimate
 
@@ -363,7 +517,27 @@ For comparison, p4d and p5 are overkill:
 | Trainer, CPU, 1 epoch, synthetic + real shards | runs end to end, checkpoint/stop/resume, ONNX export; onnxruntime vs PyTorch max abs diff 6e-8 |
 | M1 / M3 CPU demos | 33 s / 4 s on 4 vCPU |
 
-## Sources (all accessed 2026-12-17)
+## Sources (all accessed 2026-12-17, unless marked 2026-12-18)
+
+**Added 2026-12-18 for "Choosing the instance type":**
+
+- On-demand, eu-north-1, all types: AWS price list behind the EC2 pricing page,
+  `b0.p.awsstatic.com/pricing/2.0/meteredUnitMaps/ec2/USD/current/ec2-ondemand-without-sec-sel/EU%20(Stockholm)/Linux/index.json`,
+  publication date 2026-12-17T23:15:44Z.
+- Spot per AZ, eu-north-1: DoiT `www.doit.com/compute/spot/eu-north-1/<type>` for g4dn.xlarge,
+  g4dn.2xlarge, g5.xlarge, g6.xlarge, g6e.xlarge, g7.2xlarge, g7e.2xlarge (read 2026-12-18,
+  undated pages). g5.2xlarge, g6.2xlarge and c7a.16xlarge are from the 2026-12-17 reading.
+  AWS's `website.spot.ec2.aws.a2z.com/spot.js` was reachable but is stale (Last-Modified 2024),
+  so it was not used.
+- Interruption bands: AWS Spot Advisor data, `spot-bid-advisor.s3.amazonaws.com/spot-advisor-data.json`
+  (HTTP Last-Modified 2026-03-20, so possibly old; it matches the DoiT bands). It has no entry for g7/g7e.
+- G7: AWS "Amazon EC2 G7 instances" page and launch blog (GA June 2026): RTX PRO 4500 Blackwell
+  Server Edition, 32 GB per GPU, "2.45× the memory bandwidth of G6" (another AWS note says
+  2.67×). The absolute bandwidth (≈ 735–800 GB/s) is derived from that and is **unverified**.
+  Vantage `instances.vantage.sh/aws/ec2/g7.2xlarge`: 8 vCPU / 32 GiB, smallest size is 2xlarge.
+- T4, RTX PRO 6000 and H100 throughput and T4 support in the CUDA 13 PyPI torch build: the
+  author's **estimates**, not measured.
+
 
 **Prices and instance data:**
 
