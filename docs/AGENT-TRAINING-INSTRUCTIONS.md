@@ -29,9 +29,14 @@ follow.
 5. **Only these instance types:** GPU: the types of the `FDT_PROFILE` profiles in
    [AWS-TRAINING.md, "Choosing the instance type"](AWS-TRAINING.md#choosing-the-instance-type).
    Use `default` (`g5.xlarge`, then `g6.xlarge`) unless the owner
-   names `cheap` (`g6.xlarge`, `g4dn.xlarge`, `g6.2xlarge`, `g4dn.2xlarge`, Spot only) or `fast`
-   (`g6e.xlarge`, `g7.2xlarge`). CPU prep `c7a.16xlarge`, `c7i.16xlarge`, `c6a.16xlarge`,
-   `c6i.16xlarge`. Never p4d, p5, g7e or anything with more than one GPU.
+   names `cheap` (`g6.xlarge`, `g4dn.xlarge`, `g6.2xlarge`, `g4dn.2xlarge`, Spot only), `fast`
+   (`g6e.xlarge`, `g7.2xlarge`) or `multi` (`p5en.48xlarge`, see below). Single-GPU types also
+   allowed when the owner names them (benchmarked 2026-12-18): `g7.2xlarge`, `g7.4xlarge`,
+   `g7e.2xlarge`, `g7e.8xlarge`, `p5.4xlarge`. **Multi-GPU: only `p5en.48xlarge`** (8× H200,
+   [AWS-TRAINING.md, "Multi-GPU training"](AWS-TRAINING.md#multi-gpu-training-p5en48xlarge)),
+   only on Spot (`FDT_PROFILE=multi`, never on-demand: US$67.73/h), and only with the owner's
+   go for that run. CPU prep `c7a.16xlarge`, `c7i.16xlarge`, `c6a.16xlarge`, `c6i.16xlarge`.
+   Never p4d, p5.48xlarge, p5e, p6 or any other type with more than one GPU.
 6. **Nothing may keep running when you finish**, whether you succeed or fail. Phase 8 is not
    optional.
 7. **Data and licences.** Download data only from the sources in `data/*.toml` manifests (or
@@ -293,6 +298,7 @@ For the owner, so the agent is not blocked half-way. Everything in region eu-nor
 | SSH (owner, once) | a security group `fdt-ssh` with TCP 22 from the operator IP /32 only, set as `FDT_SECURITY_GROUP_ID`; `RunInstances` must allow that `security-group` resource. Optional, so the operator can follow a new IP: `ec2:AuthorizeSecurityGroupIngress`, `ec2:RevokeSecurityGroupIngress` on that one group (JSON in AWS-TRAINING.md) |
 | Not needed | SSM / Session Manager, EC2 key pairs, EC2 Instance Connect, CloudWatch Logs, `ec2:ModifyInstanceAttribute` |
 | Quotas (read only) | `servicequotas:ListServiceQuotas` |
-| Quotas to grant | "All G and VT Spot Instance Requests" ≥ 8, "Running On-Demand G and VT instances" ≥ 8, "All Standard (A, C, D, H, I, M, R, T, Z) Spot Instance Requests" ≥ 64 |
+| Quotas to grant | "All G and VT Spot Instance Requests" ≥ 8, "Running On-Demand G and VT instances" ≥ 8, "All Standard (A, C, D, H, I, M, R, T, Z) Spot Instance Requests" ≥ 64; for `multi` (p5en.48xlarge, 192 vCPUs): "All P Spot Instance Requests" ≥ 192 and "Running On-Demand P instances" ≥ 192 (granted 2026-12-18: 384 and 192) |
+| Instance types (`multi`) | the `ec2:InstanceType` condition of the `ec2:RunInstances` statement must include `p5en.48xlarge` (and any single-GPU type you are told to use); otherwise the launch fails with `UnauthorizedOperation`: stop and report the statement the owner must add (AWS-TRAINING.md, "Multi-GPU training") |
 
 A cost alarm is a good extra guard: an AWS Budget of the total above with an e-mail alert at 80%.

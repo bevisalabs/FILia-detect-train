@@ -133,9 +133,20 @@ if hb:
                      for d in hb.get("disk", []))
     print(f"  system     load {hb.get('load')} on {hb.get('cpus')} CPUs, mem "
           f"{hb.get('mem_used_pct', '-')}%, disk {disk}")
-    for g in hb.get("gpu") or []:
-        print(f"  gpu        {g.get('util_pct'):.0f}% util, {g.get('mem_used_mb'):.0f}/"
-              f"{g.get('mem_total_mb'):.0f} MB, {g.get('temp_c'):.0f} C")
+    gpus = hb.get("gpu") or []
+    if hb.get("world_size") or len(gpus) > 1:
+        sm = hb.get("gpu_summary") or {}
+        name = hb.get("gpu_name")
+        name = name if isinstance(name, str) else "mixed"
+        print(f"  gpus       {len(gpus)} x {name or '?'}, world size {hb.get('world_size') or '-'}: "
+              f"util avg {sm.get('util_avg', 0):.0f}% (min {sm.get('util_min', 0):.0f}%), mem "
+              f"{sm.get('mem_used_mb', 0) / 1024:.0f}/{sm.get('mem_total_mb', 0) / 1024:.0f} GB, "
+              f"{sm.get('power_w', 0):.0f} W")
+    for g in gpus:
+        idx = g.get("index")
+        print(f"  gpu{'' if idx is None else idx:<7} {g.get('util_pct'):.0f}% util, "
+              f"{g.get('mem_used_mb'):.0f}/{g.get('mem_total_mb'):.0f} MB, {g.get('temp_c'):.0f} C"
+              + (f", {g['power_w']:.0f} W" if g.get("power_w") else ""))
     if hb.get("train"):
         print(f"  train      {hb['train']}")
     if hb.get("val"):

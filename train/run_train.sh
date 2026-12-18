@@ -10,6 +10,8 @@
 #
 # Required env: FDT_BUCKET, FDT_DATASET, FDT_RUN_ID
 # Optional env: FDT_PREFIX (default filia-detect), FDT_TRAIN_ARGS, FDT_DATA_ROOT, FDT_NO_SHUTDOWN,
+#               FDT_NPROC (processes/GPUs; default: the GPUs nvidia-smi lists. More than one ->
+#               torchrun + DDP, shards unpacked to ${DATA_ROOT}/unpacked/, see docs/AWS-TRAINING.md),
 #               FDT_EXTRA_MODELS ("m1_names m3_structure": CPU models to train after M6 on this box),
 #               FDT_EXTRA_MODELS_DEMO=1 (train those on built-in demo data, a wiring test)
 set -Eeuo pipefail
@@ -135,13 +137,34 @@ WATCH_PID=$!
 # ---------------------------------------------------------------- 4. train
 cd "$REPO_DIR"
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv || true
+# One GPU: the trainer as before. Several: one process per GPU under torchrun (DDP over NCCL);
+# the shards are unpacked once to uncompressed .npy on the fast disk and memory-mapped.
+NGPU=0
+if [[ "${FDT_DEVICE:-cuda}" == cuda* ]]; then
+  NGPU="$(nvidia-smi -L 2>/dev/null | grep -c '^GPU ' || true)"
+fi
+NPROC="${FDT_NPROC:-$NGPU}"
+[[ "$NPROC" =~ ^[0-9]+$ ]] || NPROC=1
+if (( NPROC > 1 )); then
+  launcher=(python -I -m torch.distributed.run --standalone --nproc_per_node "$NPROC"
+            -m train.m6_jpeg_stego --cache-dir "${DATA_ROOT}/unpacked/${FDT_DATASET}")
+  export OMP_NUM_THREADS="${OMP_NUM_THREADS:-4}"
+  log "multi-GPU: ${NPROC} processes (torchrun, DDP); --batch-size is per GPU"
+else
+  NPROC=1
+  launcher=(python -I -m train.m6_jpeg_stego)
+fi
+fdt_state "FDT_WORLD_SIZE=${NPROC}" "FDT_GPUS=${NGPU}"
+rm -f "${RUN_DIR}/INTERRUPTED"
 set +e
 # shellcheck disable=SC2086  # FDT_TRAIN_ARGS is intentionally word-split
-uv run --frozen --no-sync python -I -m train.m6_jpeg_stego \
+uv run --frozen --no-sync "${launcher[@]}" \
   --data "$DATA_DIR" --run-dir "$RUN_DIR" --s3-run "$S3_RUN" --stop-file "$STOP_FILE" \
   --device "${FDT_DEVICE:-cuda}" ${FDT_TRAIN_ARGS}
 rc=$?
 set -e
+# torchrun reports any worker exit as 1; the trainer marks a checkpoint-and-stop itself
+[[ "$rc" != 0 && -f "${RUN_DIR}/INTERRUPTED" ]] && rc=3
 kill "$WATCH_PID" 2>/dev/null || true
 
 # ---------------------------------------------------------------- 5. optional CPU models (M1, M3)

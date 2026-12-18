@@ -75,6 +75,38 @@ def test_progress_train_log(tmp_path):
     assert p["val"] == {"epoch": 0, "auc": 0.61, "acc": 0.5}
 
 
+def test_progress_train_log_multi_gpu_fields(tmp_path):
+    tl = tmp_path / "train_log.jsonl"
+    tl.write_text(json.dumps({"t": 1, "epoch": 0, "step": 50, "loss": 1.2, "lr": 1e-3,
+                              "img_per_s": 9100.0, "data_wait": 0.01, "data_wait_max": 0.03,
+                              "world_size": 8}) + "\n")
+    p = agent.progress({"FDT_TRAIN_LOG": str(tl)})
+    assert p["train"]["world_size"] == 8 and p["train"]["data_wait_max"] == 0.03
+
+
+def test_parse_gpus_reports_every_gpu():
+    rows = "".join(f"{i}, {90 + i}, {40000 + i}, 143771, 50, 600.5, NVIDIA H200\n" for i in range(8))
+    d = agent.parse_gpus(rows + "garbage\n")
+    assert [g["index"] for g in d["gpu"]] == list(range(8))
+    assert d["gpu_name"] == "NVIDIA H200"
+    sm = d["gpu_summary"]
+    assert sm["count"] == 8 and sm["util_min"] == 90 and sm["util_max"] == 97
+    assert sm["util_avg"] == 93.5 and sm["mem_total_mb"] == 8 * 143771
+    assert agent.parse_gpus("") == {}
+    one = agent.parse_gpus("0, 12, 100, 24000, 40, [N/A], NVIDIA A10G\n")
+    assert one["gpu"][0]["power_w"] == 0.0 and one["gpu_summary"]["count"] == 1
+
+
+def test_job_regex_matches_torchrun_and_workers():
+    for c in ["uv run --frozen --no-sync python -I -m train.m6_jpeg_stego --data d",
+              "/opt/fdt/.venv/bin/python -I -m torch.distributed.run --standalone "
+              "--nproc_per_node 8 -m train.m6_jpeg_stego --data d",
+              "/opt/fdt/.venv/bin/python3.13 -u -m train.m6_jpeg_stego --data d",
+              "python -I -m prep.covers"]:
+        assert re.search(agent.JOB_RE, c), c
+    assert not re.search(agent.JOB_RE, "bash train/run_train.sh")
+
+
 def test_read_kv_last_wins_and_ignores_junk(tmp_path):
     f = tmp_path / "job.env"
     f.write_text("FDT_JOB_LOG=/a\nnot a pair\nlower=x\nFDT_JOB_LOG=/b=c\n")
@@ -188,6 +220,19 @@ def test_dry_runs_call_no_aws(cmd, sh_env):
     assert r.returncode == 0, r.stderr
     assert "aws stub called" not in r.stderr
     assert "dry run" in r.stderr + r.stdout
+
+
+def test_multi_profile_is_spot_only(sh_env):
+    r = bash("FDT_PROFILE=multi aws/launch_train.sh", sh_env)
+    assert r.returncode == 0, r.stderr
+    assert "types: p5en.48xlarge; market spot; on-demand fallback 0; max 2 h" in r.stderr
+    assert "extension cap 1 h" in r.stderr and "Spot only" in r.stderr
+    for bad in ("FDT_ONDEMAND_FALLBACK=1", "FDT_TRAIN_MARKET=on-demand"):
+        r = bash(f"{bad} FDT_PROFILE=multi aws/launch_train.sh", sh_env)
+        assert r.returncode != 0 and "Spot only" in r.stderr, bad
+    r = bash("FDT_TRAIN_INSTANCE_TYPES=p5en.48xlarge FDT_ONDEMAND_FALLBACK=0 "
+             "FDT_TRAIN_MAX_HOURS=1 aws/launch_train.sh", sh_env)
+    assert r.returncode == 0 and "US$67.73" in r.stderr, r.stderr
 
 
 def test_control_dry_run_object(sh_env):
