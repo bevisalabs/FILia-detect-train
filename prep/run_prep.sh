@@ -24,6 +24,11 @@
 #   FDT_BUCKET / FDT_PREFIX  if FDT_BUCKET is set, upload the dataset to
 #                   s3://$FDT_BUCKET/$FDT_PREFIX/datasets/$FDT_DATASET/
 #   FDT_SHUTDOWN=1  power off at the end (used on the prep instance)
+#   FDT_SELFTEST_MINUTES  N -> do no prep work: log one line a minute for N minutes, honour a
+#                   stop request, upload nothing (access/heartbeat test of the AWS scripts)
+#
+# On an instance, /var/lib/fdt (aws/instance-prelude.sh) tells fdt-agent where the log is and
+# carries a stop request from aws/control.sh; the run ends cleanly before the next step.
 set -Eeuo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -38,6 +43,14 @@ read -r -a MANIFESTS <<< "${FDT_MANIFESTS:-data/covers-openimages-starter.toml}"
 PY=(uv run --frozen --no-sync python -I -m)   # -I: isolated mode, cwd is not on sys.path
 
 log() { printf '[run_prep %(%H:%M:%S)T] %s\n' -1 "$*"; }
+FDT_STATE=/var/lib/fdt
+fdt_state() { [[ -w "$FDT_STATE/job.env" ]] && printf '%s\n' "$@" >> "$FDT_STATE/job.env" || true; }
+check_stop() {  # aws/control.sh TARGET stop -> fdt-agent creates the marker
+  if [[ -f "$FDT_STATE/stop-requested" ]]; then
+    log "stop requested (aws/control.sh) - ending before: $*"
+    exit 4
+  fi
+}
 RAW_S3="s3://${FDT_BUCKET:-}/${FDT_PREFIX:-filia-detect}/raw/openimages"
 backup_pid=""
 raw_backup_on() { [[ -n "${FDT_BUCKET:-}" && "${FDT_RAW_BACKUP:-1}" == 1 ]]; }
@@ -48,6 +61,7 @@ finish() {
     backup_pid=""
   fi
   log "exit code ${rc}"
+  fdt_state "FDT_EXIT_CODE=${rc}"
   if [[ -n "${FDT_BUCKET:-}" && -f "$ROOT/prep-${DATASET}.log" ]]; then
     aws s3 cp --only-show-errors "$ROOT/prep-${DATASET}.log" \
       "s3://${FDT_BUCKET}/${FDT_PREFIX:-filia-detect}/logs/prep-${DATASET}-$(date +%s).log" || true
@@ -58,6 +72,18 @@ trap finish EXIT
 mkdir -p "$RAW" "$WORK" "$OUT"
 exec > >(tee -a "$ROOT/prep-${DATASET}.log") 2>&1
 log "dataset ${DATASET}, tile ${TILE}, root ${ROOT}, $(nproc) CPUs"
+fdt_state "FDT_JOB_LOG=$ROOT/prep-${DATASET}.log"
+check_stop "start"
+
+if [[ -n "${FDT_SELFTEST_MINUTES:-}" ]]; then
+  [[ "$FDT_SELFTEST_MINUTES" =~ ^[0-9]+$ ]] || { log "FDT_SELFTEST_MINUTES must be a number"; exit 2; }
+  for (( m = 1; m <= FDT_SELFTEST_MINUTES; m++ )); do
+    log "selftest minute ${m}/${FDT_SELFTEST_MINUTES}: idle, no data is touched"
+    for (( s = 0; s < 12; s++ )); do sleep 5; check_stop "selftest minute ${m}"; done
+  done
+  log "selftest done"
+  exit 0
+fi
 
 if [[ -n "${FDT_OI_TRAIN_N:-}" && -z "${FDT_SYNTHETIC:-}" ]]; then
   [[ "$FDT_OI_TRAIN_N" =~ ^[0-9]+$ ]] || { log "FDT_OI_TRAIN_N must be a number"; exit 2; }
@@ -82,6 +108,7 @@ if [[ -n "${FDT_OI_TRAIN_N:-}" && -z "${FDT_SYNTHETIC:-}" ]]; then
 fi
 
 if [[ -n "${FDT_SYNTHETIC:-}" ]]; then
+  check_stop "1/5"
   log "1/5 synthetic covers (${FDT_SYNTHETIC})"
   "${PY[@]}" prep.synth --raw "$RAW" --n "$FDT_SYNTHETIC"
 else
@@ -101,20 +128,24 @@ if raw_backup_on && [[ -z "${FDT_SYNTHETIC:-}" && -d "$RAW/openimages" ]]; then
   backup_pid=$!
 fi
 
+check_stop "2/5"
 log "2/5 cover tiles"
 "${PY[@]}" prep.covers --raw "$RAW" --out "$WORK" --tile "$TILE" \
   --tiles-per-image "${FDT_TILES_PER_IMAGE:-1}" --qfs "${FDT_QFS:-75,90,95}" \
   --eval-only-families "${FDT_EVAL_ONLY_FAMILIES:-}"
 
+check_stop "3/5"
 log "3/5 stego embedding (CPU heavy)"
 t0=$SECONDS
 "${PY[@]}" prep.stego --work "$WORK" --methods "${FDT_METHODS:-juniward,uerd,nsf5}"
 log "stego took $((SECONDS - t0)) s"
 
+check_stop "4/5"
 log "4/5 shards"
 "${PY[@]}" prep.shards --work "$WORK" --out "$OUT"
 du -sh "$OUT"
 
+check_stop "5/5"
 if [[ -n "${FDT_BUCKET:-}" ]]; then
   dest="s3://${FDT_BUCKET}/${FDT_PREFIX:-filia-detect}/datasets/${DATASET}"
   log "5/5 upload to ${dest}"

@@ -56,10 +56,20 @@ rm -f "$STOP_FILE"
 exec > >(tee -a "${RUN_DIR}/console.log") 2>&1
 log "data root ${DATA_ROOT}; dataset ${FDT_DATASET}; run ${S3_RUN}"
 
+# On an instance, /var/lib/fdt (aws/instance-prelude.sh) tells fdt-agent where the logs and the
+# stop file are; aws/control.sh TARGET stop makes the agent create STOP_FILE, so the trainer
+# checkpoints to S3 and exits exactly as on a Spot interruption notice.
+FDT_STATE=/var/lib/fdt
+fdt_state() { [[ -w "$FDT_STATE/job.env" ]] && printf '%s\n' "$@" >> "$FDT_STATE/job.env" || true; }
+stop_requested() { [[ -f "$FDT_STATE/stop-requested" ]]; }
+fdt_state "FDT_JOB_LOG=${RUN_DIR}/console.log" "FDT_TRAIN_LOG=${RUN_DIR}/train_log.jsonl" \
+  "FDT_STOP_FILE=${STOP_FILE}"
+
 # shellcheck disable=SC2329  # invoked via trap
 finish() {
   local rc=$?
   log "trainer exit code ${rc}"
+  fdt_state "FDT_EXIT_CODE=${rc}"
   aws s3 cp --only-show-errors "${RUN_DIR}/console.log" "${S3_RUN}/logs/console-$(date +%s).log" || true
   if [[ "${FDT_NO_SHUTDOWN:-0}" != "1" ]]; then
     log "powering off (instance terminates: InstanceInitiatedShutdownBehavior=terminate)"
@@ -73,6 +83,7 @@ aws configure set default.s3.max_concurrent_requests 64
 t0=$SECONDS
 aws s3 sync --only-show-errors "${S3_BASE}/datasets/${FDT_DATASET}" "$DATA_DIR"
 log "dataset synced in $((SECONDS - t0)) s ($(du -sh "$DATA_DIR" | cut -f1))"
+if stop_requested; then log "stop requested (aws/control.sh) before training started"; exit 3; fi
 
 # ---------------------------------------------------------------- 3. spot interruption watcher (IMDSv2)
 spot_watch() {
