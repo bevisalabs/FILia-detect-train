@@ -27,6 +27,7 @@ import argparse
 import csv
 import random
 import sys
+import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -52,7 +53,21 @@ KEEP = ("ImageID", "Author", "Title", "OriginalLandingURL")
 UA = {"User-Agent": "filia-detect-train-prep/0.1"}
 
 
-def fetch(url: str, dest: Path, max_bytes: int) -> None:
+def fetch(url: str, dest: Path, max_bytes: int, tries: int = 5) -> None:
+    """Download with retries: a DNS or connection hiccup must not end a 100k-image run."""
+    for attempt in range(1, tries + 1):
+        try:
+            return _fetch_once(url, dest, max_bytes)
+        except urllib.error.HTTPError as e:
+            if e.code < 500 or attempt == tries:
+                raise
+        except (urllib.error.URLError, TimeoutError, ConnectionError):
+            if attempt == tries:
+                raise
+        time.sleep(2**attempt)
+
+
+def _fetch_once(url: str, dest: Path, max_bytes: int) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_name(dest.name + ".part")
     req = urllib.request.Request(url, headers=UA)
