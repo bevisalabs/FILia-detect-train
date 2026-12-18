@@ -14,6 +14,9 @@
 #   FDT_EVAL_ONLY_FAMILIES  families forced into test only (e.g. alaska2,bossbase)
 #   FDT_ROOT        working root                     (default: ./fdt-data)
 #   FDT_SYNTHETIC   N -> use N synthetic images instead of manifests (smoke test)
+#   FDT_OI_TRAIN_N  N -> first build an Open Images train manifest of N covers here (each image
+#                   is downloaded once, pinned and reused by step 1) and use it instead of
+#                   FDT_MANIFESTS; the manifest is uploaded to .../manifests/ for committing
 #   FDT_BUCKET / FDT_PREFIX  if FDT_BUCKET is set, upload the dataset to
 #                   s3://$FDT_BUCKET/$FDT_PREFIX/datasets/$FDT_DATASET/
 #   FDT_SHUTDOWN=1  power off at the end (used on the prep instance)
@@ -44,6 +47,22 @@ trap finish EXIT
 mkdir -p "$RAW" "$WORK" "$OUT"
 exec > >(tee -a "$ROOT/prep-${DATASET}.log") 2>&1
 log "dataset ${DATASET}, tile ${TILE}, root ${ROOT}, $(nproc) CPUs"
+
+if [[ -n "${FDT_OI_TRAIN_N:-}" && -z "${FDT_SYNTHETIC:-}" ]]; then
+  [[ "$FDT_OI_TRAIN_N" =~ ^[0-9]+$ ]] || { log "FDT_OI_TRAIN_N must be a number"; exit 2; }
+  oi_subset="${FDT_OI_SUBSET:-train}"
+  oi_manifest="data/covers-openimages-${oi_subset}-${FDT_OI_TRAIN_N}.toml"
+  log "0/5 build ${oi_manifest} (downloads and pins ${FDT_OI_TRAIN_N} Open Images covers)"
+  "${PY[@]}" prep.openimages_manifest --subset "$oi_subset" --n "$FDT_OI_TRAIN_N" \
+    --out "$oi_manifest" --work "$ROOT/untrusted/oi" --jobs 64
+  # Hand the pinned images to step 1, which then only verifies their hashes.
+  if [[ ! -e "$RAW/openimages" ]]; then mv "$ROOT/untrusted/oi/images" "$RAW/openimages"; fi
+  if [[ -n "${FDT_BUCKET:-}" ]]; then
+    aws s3 cp --only-show-errors "$oi_manifest" \
+      "s3://${FDT_BUCKET}/${FDT_PREFIX:-filia-detect}/manifests/$(basename "$oi_manifest")"
+  fi
+  MANIFESTS=("$oi_manifest")
+fi
 
 if [[ -n "${FDT_SYNTHETIC:-}" ]]; then
   log "1/5 synthetic covers (${FDT_SYNTHETIC})"

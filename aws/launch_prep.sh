@@ -20,10 +20,14 @@ if s3_exists "${S3_BASE}/datasets/${FDT_DATASET}/dataset.json"; then
 fi
 upload_code
 export FDT_CODE_URI="$CODE_URI"
-log "prep ${FDT_DATASET}: manifests '${FDT_MANIFESTS}', tile ${FDT_TILE}, methods ${FDT_METHODS}"
+if [[ -n "${FDT_OI_TRAIN_N:-}" ]]; then
+  log "prep ${FDT_DATASET}: builds an Open Images train manifest of ${FDT_OI_TRAIN_N} covers on the instance, tile ${FDT_TILE}, methods ${FDT_METHODS}"
+else
+  log "prep ${FDT_DATASET}: manifests '${FDT_MANIFESTS}', tile ${FDT_TILE}, methods ${FDT_METHODS}"
+fi
 
 launch_and_watch prep "$FDT_PREP_AMI_SSM" "${FDT_PREP_ROOT_GB:-300}" "${FDT_PREP_MAX_HOURS:-8}" \
   "$AWS_DIR/bootstrap-prep.sh" "${S3_BASE}/datasets/${FDT_DATASET}/dataset.json" \
   "$FDT_PREP_INSTANCE_TYPES" "${FDT_PREP_MARKET:-spot}" \
-  FDT_BUCKET FDT_PREFIX FDT_DATASET FDT_RUN_ID FDT_CODE_URI FDT_UV_VERSION FDT_MANIFESTS \
+  FDT_BUCKET FDT_PREFIX FDT_DATASET FDT_RUN_ID FDT_CODE_URI FDT_UV_VERSION FDT_MANIFESTS FDT_OI_TRAIN_N \
   FDT_TILE FDT_TILES_PER_IMAGE FDT_METHODS FDT_EVAL_ONLY_FAMILIES AWS_REGION AWS_DEFAULT_REGION
