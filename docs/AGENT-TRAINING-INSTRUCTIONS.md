@@ -52,7 +52,7 @@ follow.
 ```bash
 aws --version                                    # must be AWS CLI v2
 aws sts get-caller-identity --query '{Account:Account,Arn:Arn}' --output table
-uv --version                                     # ≥ 0.11; install: https://docs.astral.sh/uv/
+uv --version                                     # ≥ 0.14 (same as FDT_UV_VERSION); install: https://docs.astral.sh/uv/
 git status --short                               # working tree should be clean
 ```
 
