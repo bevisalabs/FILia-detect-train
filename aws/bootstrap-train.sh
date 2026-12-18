@@ -13,6 +13,7 @@ on_err() {
   echo "[bootstrap] FAILED at line $1"
   aws s3 cp /var/log/fdt-bootstrap.log \
     "s3://${FDT_BUCKET}/${FDT_PREFIX}/runs/${FDT_RUN_ID}/logs/bootstrap-$(date +%s).log" || true
+  systemctl stop fdt-agent 2>/dev/null || true
   shutdown -h now
 }
 trap 'on_err $LINENO' ERR

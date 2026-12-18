@@ -66,7 +66,10 @@ finish() {
     aws s3 cp --only-show-errors "$ROOT/prep-${DATASET}.log" \
       "s3://${FDT_BUCKET}/${FDT_PREFIX:-filia-detect}/logs/prep-${DATASET}-$(date +%s).log" || true
   fi
-  if [[ "${FDT_SHUTDOWN:-0}" == "1" ]]; then sudo shutdown -h now || true; fi
+  if [[ "${FDT_SHUTDOWN:-0}" == "1" ]]; then
+    sudo systemctl stop fdt-agent 2>/dev/null || true   # final heartbeat while the network is up
+    sudo shutdown -h now || true
+  fi
 }
 trap finish EXIT
 mkdir -p "$RAW" "$WORK" "$OUT"

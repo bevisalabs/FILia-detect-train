@@ -16,6 +16,9 @@ small PUT per minute; no inbound connection is needed for any of it.
 
 from __future__ import annotations
 
+import calendar
+import hashlib
+import hmac
 import json
 import math
 import os
@@ -26,6 +29,8 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -87,7 +92,75 @@ def imds(path: str) -> str:
         return ""
 
 
-# ------------------------------------------------------------------ S3 via the AWS CLI
+# ------------------------------------------------------------------ S3: signed HTTPS, AWS CLI as fallback
+# The agent signs its few S3 requests itself (SigV4, instance-role credentials from IMDS, kept in
+# memory only, never logged), so it works before the AWS CLI is installed and while the system
+# shuts down (a snap-installed CLI may already be gone then). The CLI is the fallback.
+def sigv4_headers(method: str, host: str, path: str, region: str, body: bytes,
+                  akid: str, secret: str, token: str | None, amzdate: str,
+                  extra: dict | None = None) -> dict:
+    """Headers (incl. Authorization) for an S3 request without a query string."""
+    payload = hashlib.sha256(body).hexdigest()
+    h = {"host": host, "x-amz-content-sha256": payload, "x-amz-date": amzdate,
+         **{k.lower(): v for k, v in (extra or {}).items()}}
+    if token:
+        h["x-amz-security-token"] = token
+    names = sorted(h)
+    signed = ";".join(names)
+    canon = "\n".join([method, path, "", *(f"{k}:{h[k].strip()}" for k in names), "",
+                       signed, payload])
+    scope = f"{amzdate[:8]}/{region}/s3/aws4_request"
+    sts = "\n".join(["AWS4-HMAC-SHA256", amzdate, scope,
+                     hashlib.sha256(canon.encode()).hexdigest()])
+    k = ("AWS4" + secret).encode()
+    for part in (amzdate[:8], region, "s3", "aws4_request"):
+        k = hmac.new(k, part.encode(), hashlib.sha256).digest()
+    sig = hmac.new(k, sts.encode(), hashlib.sha256).hexdigest()
+    h["authorization"] = (f"AWS4-HMAC-SHA256 Credential={akid}/{scope}, "
+                          f"SignedHeaders={signed}, Signature={sig}")
+    return h
+
+
+_creds: dict = {}
+
+
+def role_creds() -> tuple[str, str, str] | None:
+    if _creds.get("exp", 0) - time.time() < 600:
+        role = imds("iam/security-credentials/").splitlines()
+        try:
+            d = json.loads(imds("iam/security-credentials/" + role[0])) if role else {}
+            exp = calendar.timegm(time.strptime(d["Expiration"], "%Y-%m-%dT%H:%M:%SZ"))
+            _creds.update(k=(d["AccessKeyId"], d["SecretAccessKey"], d["Token"]), exp=exp)
+        except (KeyError, ValueError, IndexError):
+            return None
+    return _creds.get("k")
+
+
+def s3_http(method: str, key: str, body: bytes = b"", ctype: str | None = None):
+    """Returns the body (GET), b"" (PUT), None for a missing object; raises on other errors."""
+    c = role_creds()
+    if not c:
+        raise OSError("no instance-role credentials")
+    bucket, region = env("FDT_BUCKET"), env("AWS_REGION", env("AWS_DEFAULT_REGION", "eu-north-1"))
+    path = "/" + urllib.parse.quote(f"{env('FDT_PREFIX', 'filia-detect')}/{key}", safe="/-_.~")
+    host = f"{bucket}.s3.{region}.amazonaws.com"
+    if "." in bucket:  # dotted names break virtual-host TLS: path style
+        host, path = f"s3.{region}.amazonaws.com", f"/{bucket}{path}"
+    h = sigv4_headers(method, host, path, region, body, *c,
+                      time.strftime("%Y%m%dT%H%M%SZ", time.gmtime()),
+                      {"content-type": ctype} if ctype else None)
+    h.pop("host")
+    req = urllib.request.Request(f"https://{host}{path}", data=body if method == "PUT" else None,
+                                 method=method, headers=h)
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return r.read()
+    except urllib.error.HTTPError as e:
+        if e.code == 404 and method == "GET":
+            return None
+        raise
+
+
 def aws_cli() -> str | None:
     return shutil.which("aws", path=env("PATH") + ":/snap/bin:/usr/local/bin")
 
@@ -96,7 +169,22 @@ def s3_uri(key: str) -> str:
     return f"s3://{env('FDT_BUCKET')}/{env('FDT_PREFIX', 'filia-detect')}/{key}"
 
 
+_warned: set = set()
+
+
+def _http_failed(what: str, err: Exception) -> None:
+    if what not in _warned:  # once per kind; the message never contains credentials
+        _warned.add(what)
+        log(f"WARNING: S3 {what} over HTTPS failed ({type(err).__name__}: {str(err)[:120]}); "
+            "using the AWS CLI")
+
+
 def s3_put(key: str, data: bytes, ctype: str = "application/json") -> bool:
+    try:
+        s3_http("PUT", key, data, ctype)
+        return True
+    except Exception as e:
+        _http_failed("PUT", e)
     a = aws_cli()
     r = a and run([a, "s3", "cp", "--only-show-errors", "--content-type", ctype, "-",
                    s3_uri(key)], timeout=60, data=data)
@@ -104,6 +192,10 @@ def s3_put(key: str, data: bytes, ctype: str = "application/json") -> bool:
 
 
 def s3_get(key: str) -> bytes | None:
+    try:
+        return s3_http("GET", key)
+    except Exception as e:
+        _http_failed("GET", e)
     a = aws_cli()
     r = a and run([a, "s3", "cp", "--only-show-errors", s3_uri(key), "-"], timeout=60)
     return r.stdout if r and r.returncode == 0 else None
@@ -329,21 +421,21 @@ class Agent:
         }
         data = json.dumps(hb, separators=(",", ":")).encode()
         if not s3_put(f"status/{self.run_id}/{self.iid}.json", data):
-            if aws_cli() or not self.warned_no_aws:
-                log("WARNING: heartbeat upload failed" if aws_cli() else
-                    "AWS CLI not installed yet; heartbeat starts once it is")
+            if not self.warned_no_aws:
+                log("WARNING: heartbeat upload failed (retrying every interval)")
                 self.warned_no_aws = True
 
     def upload_logs(self) -> None:
-        a = aws_cli()
-        if not a:
-            return
         dest = f"runs/{self.run_id}/logs" if self.role == "train" else f"logs/{self.run_id}"
         stamp = int(time.time())
         for p in (AGENT_LOG, BOOT_LOG):
-            if p.exists():
-                run([a, "s3", "cp", "--only-show-errors", str(p),
-                     s3_uri(f"{dest}/{p.stem}-{self.iid}-{stamp}.log")], timeout=120)
+            try:
+                with open(p, "rb") as f:
+                    f.seek(max(0, f.seek(0, 2) - (8 << 20)))  # last 8 MB
+                    data = f.read()
+            except OSError:
+                continue
+            s3_put(f"{dest}/{p.stem}-{self.iid}-{stamp}.log", data, "text/plain")
 
     def loop(self) -> None:
         log(f"started: run {self.run_id}, role {self.role}, {self.iid} {self.meta}, "

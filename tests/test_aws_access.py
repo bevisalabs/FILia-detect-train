@@ -7,6 +7,7 @@ the test if it is invoked.
 from __future__ import annotations
 
 import base64
+import datetime
 import gzip
 import importlib.util
 import json
@@ -14,6 +15,7 @@ import os
 import re
 import subprocess
 from pathlib import Path
+from unittest import mock
 
 import pytest
 
@@ -80,6 +82,40 @@ def test_read_kv_last_wins_and_ignores_junk(tmp_path):
     assert agent.read_kv(tmp_path / "missing") == {}
 
 
+def test_sigv4_matches_aws_documentation_example():
+    # "Example: GET Object", AWS Signature Version 4 for Amazon S3 (sig-v4-header-based-auth)
+    h = agent.sigv4_headers(
+        "GET", "examplebucket.s3.amazonaws.com", "/test.txt", "us-east-1", b"",
+        "AKIAIOSFODNN7EXAMPLE", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY", None,
+        "20130524T000000Z", {"Range": "bytes=0-9"})
+    assert h["authorization"].endswith(
+        "SignedHeaders=host;range;x-amz-content-sha256;x-amz-date, "
+        "Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41")
+
+
+def test_sigv4_matches_botocore_put_with_session_token():
+    botocore = pytest.importorskip("botocore")
+    from botocore.auth import S3SigV4Auth
+    from botocore.awsrequest import AWSRequest
+    from botocore.credentials import Credentials
+
+    body = b'{"v":1}'
+    host = "bucket-x.s3.eu-north-1.amazonaws.com"
+    path = "/filia-detect/status/run-1/i-0abc.json"
+    mine = agent.sigv4_headers("PUT", host, path, "eu-north-1", body, "AKIDEXAMPLE",
+                               "secretEXAMPLE", "tokenEXAMPLE", "20261218T120000Z",
+                               {"content-type": "application/json"})
+    req = AWSRequest("PUT", f"https://{host}{path}", data=body,
+                     headers={"Content-Type": "application/json"})
+    auth = S3SigV4Auth(Credentials("AKIDEXAMPLE", "secretEXAMPLE", "tokenEXAMPLE"),
+                       "s3", "eu-north-1")
+    fixed = datetime.datetime(2026, 12, 18, 12, 0, 0)
+    with mock.patch("botocore.auth.get_current_datetime", return_value=fixed):
+        auth.add_auth(req)
+    assert botocore.__version__
+    assert mine["authorization"] == req.headers["Authorization"]
+
+
 # ------------------------------------------------------------------ shell side (no AWS calls)
 @pytest.fixture
 def sh_env(tmp_path):
@@ -110,10 +146,13 @@ def test_user_data_fits_and_embeds_agent(role, sh_env, tmp_path):
           FDT_MAX_HOURS FDT_SSH_PUBKEY""", sh_env)
     assert r.returncode == 0, r.stderr
     ud = Path(r.stdout.strip()).read_text()
-    assert len(ud.encode()) < 16000
+    assert len(ud.encode()) < 14500  # EC2 limit 16 KB; leave room for real values
     assert ud.startswith("#!/bin/bash\n") and ud.count("#!/bin/bash") == 1
     m = re.search(r"^FDT_AGENT_B64='([A-Za-z0-9+/=]+)'$", ud, re.M)
-    assert m and gzip.decompress(base64.b64decode(m.group(1))) == (AWS / "fdt_agent.py").read_bytes()
+    assert m
+    code = gzip.decompress(base64.b64decode(m.group(1))).decode()
+    compile(code, "fdt_agent.py", "exec")
+    assert "def sigv4_headers(" in code and "class Agent" in code
     # prelude functions are defined before the bootstrap calls them
     assert ud.index("fdt_access_setup() {") < ud.index("\nfdt_access_setup\n")
     assert "export FDT_SSH_PUBKEY=" in ud and "PRIVATE KEY" not in ud
@@ -158,3 +197,19 @@ def test_control_dry_run_object(sh_env):
     assert bash("aws/control.sh run-1 extend 99", sh_env).returncode != 0
     assert bash("aws/control.sh 'bad id' stop", sh_env).returncode != 0
     assert bash("aws/control.sh run-1 explode", sh_env).returncode != 0
+
+
+def test_console_host_keys_parsing(sh_env, tmp_path):
+    console = ("[   11.9] cloud-init[1129]: [bootstrap] phase boot\r\n"
+               "[   11.9] cloud-init[1129]: -----BEGIN SSH HOST KEY KEYS-----\r\n"
+               "[   11.9] cloud-init[1129]: ecdsa-sha2-nistp256 AAAAE2VjZHNh=\r\n"
+               "[   11.9] cloud-init[1129]: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJBS\r\n"
+               "[   11.9] cloud-init[1129]: -----END SSH HOST KEY KEYS-----\r\n"
+               "ssh-ed25519 AAAAoutsideTheBlock\n")
+    (tmp_path / "console.txt").write_text(console)
+    stub = Path(sh_env["PATH"].split(":")[0]) / "aws"
+    stub.write_text(f"#!/bin/sh\ncat {tmp_path / 'console.txt'}\n")
+    r = bash("source aws/common.sh; console_host_keys i-0123456789abcdef0", sh_env)
+    assert r.stdout.split("\n")[:2] == ["ecdsa-sha2-nistp256 AAAAE2VjZHNh=",
+                                        "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJBS"]
+    assert "outside" not in r.stdout

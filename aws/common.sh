@@ -62,6 +62,20 @@ resolve_ami() {  # $1 = SSM parameter name
   aws ssm get-parameter --name "$1" --query Parameter.Value --output text
 }
 
+# aws/fdt_agent.py without comments and docstrings (same code; keeps the user data small).
+agent_payload() {
+  python3 -I -c '
+import ast, sys
+t = ast.parse(open(sys.argv[1]).read())
+for n in ast.walk(t):
+    b = getattr(n, "body", None)
+    if isinstance(n, (ast.Module, ast.ClassDef, ast.FunctionDef)) and b \
+            and isinstance(b[0], ast.Expr) and isinstance(b[0].value, ast.Constant) \
+            and isinstance(b[0].value.value, str):
+        n.body = b[1:] or [ast.Pass()]
+print(ast.unparse(t))' "$AWS_DIR/fdt_agent.py"
+}
+
 # Write user-data: an env header (values shell-quoted), the heartbeat/control agent
 # (aws/fdt_agent.py, gzip+base64), the shared prelude (aws/instance-prelude.sh: SSH key, agent
 # start) and the static bootstrap script. EC2 accepts at most 16 KB.
@@ -72,8 +86,8 @@ make_user_data() {  # $1 = bootstrap file, rest = VAR names to export
   {
     echo "#!/bin/bash"
     for v in "$@"; do printf 'export %s=%q\n' "$v" "${!v-}"; done
-    printf "FDT_AGENT_B64='%s'\n" "$(gzip -9n < "$AWS_DIR/fdt_agent.py" | base64 -w0)"
-    tail -n +2 "$AWS_DIR/instance-prelude.sh"
+    printf "FDT_AGENT_B64='%s'\n" "$(agent_payload | gzip -9n | base64 -w0)"
+    tail -n +2 "$AWS_DIR/instance-prelude.sh" | grep -vE '^[[:space:]]*#'
     tail -n +2 "$boot"
   } > "$out"
   (( $(wc -c < "$out") < 16000 )) || die "user-data too large ($(wc -c < "$out") bytes)"
@@ -226,7 +240,7 @@ launch_and_watch() {
     log "$id ended: $reason"
     if s3_exists "$done_uri"; then log "finished: $done_uri"; return 0; fi
     if [[ "$(control_field "$(control_get "$FDT_RUN_ID")" action)" == stop ]]; then
-      log "stopped on request (aws/control.sh); logs in ${S3_BASE}/logs/${FDT_RUN_ID}/ or runs/${FDT_RUN_ID}/logs/"
+      log "stopped on request (aws/control.sh); logs: ${S3_BASE}/logs/ (prep: prep-<dataset>-*.log, ${FDT_RUN_ID}/) or ${S3_BASE}/runs/${FDT_RUN_ID}/logs/ (train)"
       return 0
     fi
     if [[ "$reason" == Server.SpotInstanceTermination ]]; then

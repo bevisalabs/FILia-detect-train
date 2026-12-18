@@ -73,6 +73,7 @@ finish() {
   aws s3 cp --only-show-errors "${RUN_DIR}/console.log" "${S3_RUN}/logs/console-$(date +%s).log" || true
   if [[ "${FDT_NO_SHUTDOWN:-0}" != "1" ]]; then
     log "powering off (instance terminates: InstanceInitiatedShutdownBehavior=terminate)"
+    sudo systemctl stop fdt-agent 2>/dev/null || true   # final heartbeat while the network is up
     sudo shutdown -h now || true
   fi
 }

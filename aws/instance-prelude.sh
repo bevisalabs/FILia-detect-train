@@ -37,6 +37,16 @@ fdt_ssh_authorize() {
   echo "[bootstrap] operator SSH key installed for $FDT_USER (${FDT_SSH_PUBKEY:0:20}...)"
 }
 
+# Print the SSH host keys to the serial console (this output goes there via cloud-init) in
+# cloud-init's own format. cloud-init prints them only after the user-data script has finished,
+# i.e. after the whole job; aws/ssh.sh reads them with ec2 get-console-output to pin them.
+fdt_publish_host_keys() {
+  local f
+  echo "-----BEGIN SSH HOST KEY KEYS-----"
+  for f in /etc/ssh/ssh_host_*_key.pub; do [[ -f "$f" ]] && cut -d' ' -f1-2 "$f"; done
+  echo "-----END SSH HOST KEY KEYS-----"
+}
+
 # Heartbeat + control agent as a systemd unit: survives the bootstrap, restarts on failure,
 # is stopped (and writes its final heartbeat) before the network goes down at power-off.
 fdt_agent_start() {
@@ -58,5 +68,6 @@ fdt_agent_start() {
 fdt_access_setup() {
   fdt_state_init || echo "[bootstrap] WARNING: state dir setup failed"
   fdt_ssh_authorize || echo "[bootstrap] WARNING: SSH key setup failed"
+  fdt_publish_host_keys || echo "[bootstrap] WARNING: could not print the SSH host keys"
   fdt_agent_start || echo "[bootstrap] WARNING: fdt-agent did not start (no heartbeat/control)"
 }

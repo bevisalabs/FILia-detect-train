@@ -79,6 +79,9 @@ smaller GPU brings that down by roughly 5×.
 | `aws/setup_account.sh` | once | bucket, IAM role scoped to the bucket prefix, quota check |
 | `aws/launch_prep.sh`, `aws/launch_train.sh` | laptop | launch + watch + relaunch on Spot interruption |
 | `aws/results.sh`, `aws/cleanup.sh` | laptop | fetch results; find leftovers, delete old checkpoints |
+| `aws/status.sh`, `aws/logs.sh`, `aws/ssh.sh`, `aws/control.sh` | laptop | watch and steer running instances ([Watching and controlling a run](#watching-and-controlling-a-run)) |
+| `aws/ssh-key.sh`, `aws/ssh-allow-ip.sh` | once | operator SSH key; point the SSH security group at the current IP |
+| `aws/fdt_agent.py`, `aws/instance-prelude.sh` | instance | heartbeat + control agent and SSH key setup, embedded in the user data |
 | `aws/config.env.example` | – | all parameters (copy to `aws/config.env`, git-ignored) |
 
 ## Runbook
@@ -100,8 +103,9 @@ This script:
 
 - creates the bucket with public access blocked, SSE-S3, and abort of incomplete uploads after 3 days;
 - creates the role and instance profile `fdt-ec2-training`, whose S3 rights cover
-  `s3://$FDT_BUCKET/$FDT_PREFIX/*` only, plus optionally `AmazonSSMManagedInstanceCore` so you can
-  open a shell with Session Manager. No SSH and no inbound ports are needed;
+  `s3://$FDT_BUCKET/$FDT_PREFIX/*` only (optionally also `AmazonSSMManagedInstanceCore`; the
+  scripts do not use Session Manager). Shell access is SSH from one IP, set up once by the owner,
+  see [Watching and controlling a run](#watching-and-controlling-a-run);
 - prints your EC2 quotas.
 
 **Quotas: read this.** New accounts often have **0 vCPUs** for G instances, both for
@@ -172,6 +176,8 @@ uv run python -I -m train.m6_jpeg_stego --data /tmp/fdt/datasets/smoke --run-dir
    - Ctrl-C detaches. The instance still finishes and powers off by itself. Run the launcher in
      `tmux` or `nohup` if you want auto-relaunch while your laptop sleeps.
    - Several runs can go in parallel (one launcher each), up to your vCPU quota.
+   - Watch and steer it with `aws/status.sh`, `aws/logs.sh`, `aws/ssh.sh` and `aws/control.sh`
+     ([Watching and controlling a run](#watching-and-controlling-a-run)).
 
 3. **CPU models on the same instance (optional).** M1 and M3 need no GPU, but they can run on
    the GPU box after M6, so one session trains everything:
@@ -212,6 +218,123 @@ aws/cleanup.sh --delete-ckpt   # drop checkpoints of finished runs (≈ 50 MB ea
 # to remove everything: aws s3 rm --recursive s3://$FDT_BUCKET/$FDT_PREFIX/ ; delete the bucket,
 # the role/instance profile fdt-ec2-training in IAM
 ```
+
+## Watching and controlling a run
+
+Every instance the launchers start (prep and train) can be watched and steered at any time. Two
+channels exist, and the first needs no inbound port at all:
+
+1. **Heartbeat and control object in S3 (always on).** The user data starts `fdt-agent`
+   (`aws/fdt_agent.py`, a systemd unit, Python standard library only) right after boot. Once a
+   minute it writes `s3://$FDT_BUCKET/$FDT_PREFIX/status/<run-id>/<instance-id>.json` and reads
+   `s3://$FDT_BUCKET/$FDT_PREFIX/control/<run-id>.json`. It signs these two small requests itself
+   with the instance role (the AWS CLI is the fallback), so it reports before the CLI is
+   installed and while the instance shuts down. When the job ends it writes a final heartbeat
+   (`"final": true`, exit code) and uploads its log next to the job's logs.
+2. **SSH (when the owner has opened port 22 for one IP).** Your own ed25519 key; the public half
+   goes into `authorized_keys` of user `ubuntu` through the user data. No EC2 key pair is needed.
+
+```bash
+aws/status.sh                              # all live fdt instances
+aws/status.sh m6-b0-256-r1                 # one run (also instances that ended in the last hour)
+aws/logs.sh m6-b0-256-r1                   # bootstrap / job / agent log tails, nvidia-smi, df, top
+aws/logs.sh m6-b0-256-r1 --follow          # tail -F of the job log (SSH only)
+aws/ssh.sh m6-b0-256-r1                    # interactive shell (sudo works)
+aws/ssh.sh m6-b0-256-r1 -- nvidia-smi      # one command, remote exit code
+aws/control.sh m6-b0-256-r1 stop           # graceful stop, see below
+aws/control.sh m6-b0-256-r1 extend 2       # power off 2 h later than planned
+aws/control.sh m6-b0-256-r1 pause-relaunch # the watcher does not relaunch after a Spot interruption
+aws/control.sh m6-b0-256-r1 resume-relaunch
+aws/control.sh m6-b0-256-r1 show
+```
+
+`TARGET` is a run id (tag `fdt-run`) or an instance id. The scripts only ever see instances
+tagged `fdt-role`. All of them honour `FDT_DRY_RUN=1` (print what they would do, call no AWS API).
+Without SSH, `logs.sh` falls back to the heartbeat's last log lines and the serial console.
+
+**`status.sh`** shows per instance: state, type, Spot/on-demand, AZ, uptime, cost so far (Spot
+price history × time; on-demand from the table in `aws/common.sh`), whether port 22 answers,
+CloudWatch CPU and network (5-minute basic monitoring, lags a few minutes), and from the
+heartbeat: phase (`boot`, `setup`, `deps`, `prep`/`train`, `stopped`, `shutdown`), step
+(`3/5 stego …` for prep), last train record (epoch, step, loss, img/s) and last validation
+result, the shutdown deadline and extension, load, memory, disk, GPU utilisation, and the last 8
+log lines. A heartbeat older than 3 minutes is flagged as stale. Before there is a heartbeat it
+shows the bootstrap lines of the serial console. It also warns when the SSH security group does
+not allow this machine's current IP.
+
+**Heartbeat** (`status/<run-id>/<instance-id>.json`, about 2 KB, one PUT a minute):
+`v, run_id, instance_id, role, type, az, market, time, boot, uptime_s, phase, final, deadline,
+base_deadline, extend_max_hours, extend_cap_hours, stop_requested, exit_code, ssh_host_keys,
+cpus, load, mem_used_pct, disk[{mount, used_pct, avail_gb}], gpu[{util_pct, mem_used_mb,
+mem_total_mb, temp_c}], step, train{epoch, step, loss, img_per_s}, val{epoch, auc, …}, log_tail[]`.
+
+**Control object** (`control/<run-id>.json`, written by `aws/control.sh`, reset to `run` by
+every launch):
+
+```json
+{"v": 1, "action": "run", "extend_max_hours": 0, "pause_relaunch": false,
+ "updated": "2026-12-18T15:28:01Z", "by": "launcher"}
+```
+
+| Field | Effect |
+|---|---|
+| `"action": "stop"` | **Train:** the agent creates the trainer's stop file; the trainer checkpoints to S3 (synchronously) and exits with code 3, exactly as on a Spot interruption notice; `run_train.sh` uploads its log and powers off. A later launch with the same `FDT_RUN_ID` resumes from that checkpoint. **Prep:** `run_prep.sh` ends before its next step (its work dir is local, so a stopped prep run starts over; the raw-image backup in S3 is kept). If the job has not exited after the grace period (`FDT_STOP_GRACE_MIN`, 15 min train / 2 min prep) the agent sends it SIGTERM, and 3 min later it uploads the logs and powers off itself. The watcher does not relaunch a stopped run. |
+| `"extend_max_hours": H` | Power off H hours after the original deadline (`FDT_*_MAX_HOURS` after boot). Absolute, not cumulative; clamped to `FDT_EXTEND_CAP_HOURS` (default 6, set at launch), and never sooner than 10 minutes from now. The new deadline appears in the heartbeat. `launch_train.sh` prints the worst case including the cap. |
+| `"pause_relaunch": true` | The local watcher (`FDT_WATCH=1`) waits instead of relaunching after a Spot interruption, until `resume-relaunch`. |
+
+### One-time setup for SSH (owner)
+
+The operator user cannot create or change security groups, so the owner creates one group
+whose only inbound rule is TCP 22 from the operator machine's current public IP (/32). Port 22
+is therefore open to that one address only, and only on fdt instances, which exist only while a
+job runs (they terminate when done or at the deadline).
+
+```bash
+# 1. operator machine: create the key (private half stays in ~/.ssh, never in git or S3)
+aws/ssh-key.sh
+curl -fsS https://checkip.amazonaws.com           # the operator's public IP, for step 2
+
+# 2. owner, eu-north-1, default VPC; OPERATOR_IP = the address printed above
+VPC=$(aws ec2 describe-vpcs --region eu-north-1 --filters Name=is-default,Values=true \
+      --query 'Vpcs[0].VpcId' --output text)
+SG=$(aws ec2 create-security-group --region eu-north-1 --vpc-id "$VPC" --group-name fdt-ssh \
+      --description "filia-detect-train: SSH from the operator IP only" \
+      --query GroupId --output text)
+aws ec2 authorize-security-group-ingress --region eu-north-1 --group-id "$SG" --ip-permissions \
+  "IpProtocol=tcp,FromPort=22,ToPort=22,IpRanges=[{CidrIp=${OPERATOR_IP}/32,Description=fdt-operator}]"
+echo "$SG"
+
+# 3. operator: aws/config.env
+FDT_SECURITY_GROUP_ID=sg-...                     # the id printed in step 2
+```
+
+The new group keeps the default outbound rule (all traffic), which the instances need for PyPI,
+S3 and the data sources. Instances launched before the key or the group existed have no SSH; the
+heartbeat and control object work for them anyway.
+
+When the operator's IP changes, `status.sh` warns. The owner then runs `aws/ssh-allow-ip.sh` from
+the operator machine's network (or the `authorize`/`revoke` pair by hand). To let the operator do
+that alone, the owner can add this statement to the operator's policy (only that one group):
+
+```json
+{
+  "Sid": "FdtSshRuleOperatorIp",
+  "Effect": "Allow",
+  "Action": ["ec2:AuthorizeSecurityGroupIngress", "ec2:RevokeSecurityGroupIngress"],
+  "Resource": "arn:aws:ec2:eu-north-1:<account-id>:security-group/<sg-id of fdt-ssh>"
+}
+```
+
+If `RunInstances` then fails with `UnauthorizedOperation` naming a `security-group` resource,
+the operator's launch statement needs `arn:aws:ec2:eu-north-1:<account-id>:security-group/<sg-id>`
+in its resources.
+
+**Host keys are checked, never accepted blindly.** The bootstrap prints the instance's SSH host
+keys to the serial console in cloud-init's format; `ssh.sh`/`logs.sh` read them with
+`ec2 get-console-output`, fall back to the `ssh_host_keys` of the heartbeat (written with the
+instance role), and pin them in `~/.cache/fdt/known_hosts/<instance-id>` (`HostKeyAlias` =
+instance id, `StrictHostKeyChecking=yes`). The watcher pins them while the launch is fresh. If
+neither source has them yet, the scripts wait and retry (10 × 30 s) and then refuse to connect.
 
 ## Choosing the instance type
 

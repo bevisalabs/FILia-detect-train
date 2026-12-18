@@ -73,5 +73,5 @@ log "run $run: $cmd${hours:+ $hours} written to $(control_uri "$run")"
 case "$cmd" in
   stop) log "instances act within ~1 min; train checkpoints first (aws/status.sh $run shows stop_requested, then final)" ;;
   run)  log "a stop already being carried out (stop_requested in the heartbeat) cannot be withdrawn" ;;
-  extend) log "new deadline shows in the heartbeat within ~1 min (aws/status.sh $run)" ;;
+  extend) log "new deadline shows in the heartbeat within ~1 min (aws/status.sh $run); the instance clamps to the cap it was launched with" ;;
 esac
