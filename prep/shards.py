@@ -58,6 +58,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--out", type=Path, required=True, help="dataset version directory")
     ap.add_argument("--covers-per-shard", type=int, default=512,
                     help="cover groups per shard (x (1 + methods) samples)")
+    ap.add_argument("--allow-incomplete", action="store_true",
+                    help="keep covers that have only some of the methods (evaluation sets made "
+                         "with real tools, eval/stego_tools.py, where a tool can fail on a cover)")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--workers", type=int, default=os.cpu_count())
     args = ap.parse_args(argv)
@@ -74,7 +77,8 @@ def main(argv: list[str] | None = None) -> int:
     for cid in sorted(covers):
         c = covers[cid]
         st = sorted(stego.get(cid, []), key=lambda s: s["method"])
-        if [s["method"] for s in st] != methods:
+        have = [s["method"] for s in st]
+        if have != methods and not (args.allow_incomplete and len(set(have)) == len(have)):
             print(f"skip {cid}: incomplete stego set", file=sys.stderr)
             continue
         by_split[c["split"]].append((c, st))
