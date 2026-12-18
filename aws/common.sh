@@ -189,7 +189,7 @@ apply_train_profile() {
   local types hours fallback
   case "${FDT_PROFILE:-}" in
     "") return 0 ;;
-    default) types="g5.xlarge g6.xlarge g6.2xlarge g5.2xlarge"; hours=12; fallback=1 ;;
+    default) types="g5.xlarge g6.xlarge"; hours=12; fallback=1 ;;
     cheap)   types="g6.xlarge g4dn.xlarge g6.2xlarge g4dn.2xlarge"; hours=14; fallback=0 ;;
     fast)    types="g6e.xlarge g7.2xlarge"; hours=5; fallback=1 ;;
     *) die "unknown FDT_PROFILE '${FDT_PROFILE}' (use cheap, default or fast)" ;;

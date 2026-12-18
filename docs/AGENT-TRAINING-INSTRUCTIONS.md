@@ -28,7 +28,7 @@ follow.
    as other accounts, other regions, bigger instance families or public buckets.
 5. **Only these instance types:** GPU: the types of the `FDT_PROFILE` profiles in
    [AWS-TRAINING.md, "Choosing the instance type"](AWS-TRAINING.md#choosing-the-instance-type).
-   Use `default` (`g5.xlarge`, `g6.xlarge`, `g6.2xlarge`, `g5.2xlarge`, in that order) unless the owner
+   Use `default` (`g5.xlarge`, then `g6.xlarge`) unless the owner
    names `cheap` (`g6.xlarge`, `g4dn.xlarge`, `g6.2xlarge`, `g4dn.2xlarge`, Spot only) or `fast`
    (`g6e.xlarge`, `g7.2xlarge`). CPU prep `c7a.16xlarge`, `c7i.16xlarge`, `c6a.16xlarge`,
    `c6i.16xlarge`. Never p4d, p5, g7e or anything with more than one GPU.

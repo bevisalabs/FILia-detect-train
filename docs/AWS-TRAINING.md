@@ -233,8 +233,8 @@ FDT_DRY_RUN=1 FDT_PROFILE=fast aws/launch_train.sh   # print what would launch; 
 
 | `FDT_PROFILE` | `FDT_TRAIN_INSTANCE_TYPES` (tried in order) | `FDT_ONDEMAND_FALLBACK` | `FDT_TRAIN_MAX_HOURS` |
 |---|---|---|---|
-| *(empty, the default)* | whatever `aws/config.env` says (the example: `g5.xlarge g6.xlarge g6.2xlarge g5.2xlarge`) | from config (1) | from config (12) |
-| `default` | `g5.xlarge g6.xlarge g6.2xlarge g5.2xlarge` | 1 | 12 |
+| *(empty, the default)* | whatever `aws/config.env` says (the example: `g5.xlarge g6.xlarge`) | from config (1) | from config (12) |
+| `default` | `g5.xlarge g6.xlarge` | 1 | 12 |
 | `cheap` | `g6.xlarge g4dn.xlarge g6.2xlarge g4dn.2xlarge` | **0** (Spot only: on-demand L4/T4 runs cost more than on-demand g5) | 14 |
 | `fast` | `g6e.xlarge g7.2xlarge` | 1 | 5 |
 
@@ -247,8 +247,8 @@ FDT_DRY_RUN=1 FDT_PROFILE=fast aws/launch_train.sh   # print what would launch; 
 - Without a profile nothing changes: the launcher behaves exactly as before.
 - Before every launch (and in a dry run), `launch_train.sh` prints the **worst case per
   instance**: the hard stop × the dearest on-demand price in the list. It warns if that exceeds
-  `FDT_RUN_BUDGET_USD` (default 15). The warning does not block. The default list warns too
-  (12 h × g5.2xlarge on-demand = US$15.42), but a normal 256² run costs a fraction of that.
+  `FDT_RUN_BUDGET_USD` (default 15). The warning does not block. The `default` list stays under
+  it (12 h × g5.xlarge on-demand = US$12.80); a normal 256² run costs a fraction of that.
 - All other guards stay as they were: the hard stop at boot, power-off on error and when done,
   terminate-on-shutdown, `FDT_MAX_RELAUNCHES` and `aws/cleanup.sh`.
 - Only one launcher line changes per type, and the result is in the same bucket layout. You can
@@ -497,7 +497,9 @@ For comparison, p4d and p5 are overkill:
 - **Smallest size.** The `.xlarge` size (4 vCPU) is enough because preprocessing happens before
   the GPU stage. The `2xlarge` sizes cost 20% more for no speed gain. They are in the fallback
   list only for capacity.
-- **Fallback order** in `FDT_TRAIN_INSTANCE_TYPES`: `g5.xlarge g6.xlarge g6.2xlarge g5.2xlarge`.
+- **Fallback order** in `FDT_TRAIN_INSTANCE_TYPES`: `g5.xlarge g6.xlarge` (owner, 18 Dec 2026:
+  the 2xlarge types left out, so that the worst case of one run, 12 h on-demand on g5.xlarge,
+  US$12.80, stays under the US$15 per-run budget; the text below explains the earlier order).
   In Stockholm g6.2xlarge Spot (0.33–0.41) is cheaper than g5.2xlarge Spot and has the lowest
   interruption band of the GPU types (15–20%), so it comes before g5.2xlarge. If the benchmark
   in step 4.1 shows the L4 closer to the A10G than estimated, put g6.xlarge first.
