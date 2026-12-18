@@ -1,0 +1,21 @@
+version: 2
+updates:
+  # Python dependencies (pyproject.toml + uv.lock).
+  - package-ecosystem: "uv"
+    directory: "/"
+    target-branch: "dev"
+    schedule:
+      interval: "weekly"
+    groups:
+      uv-minor-patch:
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      # torch changes the GPU training environment (CUDA build, kernels, ONNX export).
+      # Bump it by hand only after a GPU test run (docs/AGENT-TRAINING-INSTRUCTIONS.md §5).
+      - dependency-name: "torch"
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
+  # No github-actions entry: this repository has no workflows yet.
