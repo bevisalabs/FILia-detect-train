@@ -4,7 +4,9 @@
 #   aws/launch_train.sh                      # uses aws/config.env
 #   FDT_RUN_ID=m6-b0-lr3e4 FDT_TRAIN_ARGS="--epochs 30 --lr 3e-4" aws/launch_train.sh
 #   FDT_TRAIN_MARKET=on-demand aws/launch_train.sh
-#   FDT_PROFILE=cheap aws/launch_train.sh    # cheap | default | fast, see docs/AWS-TRAINING.md
+#   FDT_PROFILE=cheap aws/launch_train.sh    # cheap | default | fast | multi, see docs/AWS-TRAINING.md
+#   FDT_PROFILE=multi FDT_TRAIN_ARGS="--epochs 25 --stem-stride 1 --lr-scale linear" aws/launch_train.sh
+#                                            # 8x H200 (p5en.48xlarge), Spot only, torchrun + DDP
 #   FDT_DRY_RUN=1 FDT_PROFILE=fast aws/launch_train.sh   # print the resolved choice, call no AWS API
 #
 # The instance pulls s3://$FDT_BUCKET/$FDT_PREFIX/datasets/$FDT_DATASET/, trains, checkpoints to
@@ -15,12 +17,13 @@ set -Eeuo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 load_config
 apply_train_profile
+check_multi_gpu_market
 
 export FDT_RUN_ID="${FDT_RUN_ID:-m6-$(date -u +%Y%m%d-%H%M%S)}"
 [[ "$FDT_RUN_ID" =~ ^[A-Za-z0-9._-]+$ ]] || die "FDT_RUN_ID may only contain [A-Za-z0-9._-]"
 if [[ "${FDT_DRY_RUN:-0}" == 1 ]]; then
   log "dry run: profile '${FDT_PROFILE:-(none)}', region ${AWS_REGION}, run ${FDT_RUN_ID}, dataset ${FDT_DATASET}"
-  log "types: ${FDT_TRAIN_INSTANCE_TYPES}; market ${FDT_TRAIN_MARKET:-spot}; on-demand fallback ${FDT_ONDEMAND_FALLBACK:-0}; max ${FDT_TRAIN_MAX_HOURS:-12} h"
+  log "types: ${FDT_TRAIN_INSTANCE_TYPES}; market ${FDT_TRAIN_MARKET:-spot}; on-demand fallback ${FDT_ONDEMAND_FALLBACK:-0}; max ${FDT_TRAIN_MAX_HOURS:-12} h; extension cap ${FDT_EXTEND_CAP_HOURS:-6} h"
   log "args: '${FDT_TRAIN_ARGS:-}'"
   check_train_budget
   log "dry run: nothing launched, no AWS API called"

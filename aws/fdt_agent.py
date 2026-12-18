@@ -38,7 +38,7 @@ STATE_DIR = Path(os.environ.get("FDT_STATE_DIR", "/var/lib/fdt"))
 BOOT_LOG = Path("/var/log/fdt-bootstrap.log")
 AGENT_LOG = Path("/var/log/fdt-agent.log")
 SCHEDULED = Path("/run/systemd/shutdown/scheduled")
-JOB_RE = r"python -I -m (prep|train)\."
+JOB_RE = r"python[0-9.]* .*-m (prep|train)\."  # also torchrun and its workers (-u -m train.)
 RUNNER_RE = r"(prep/run_prep|train/run_train)\.sh"
 STEP_RE = re.compile(r"\] ((?:\d/5|selftest)\b.*)")
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
@@ -265,6 +265,8 @@ def progress(job: dict) -> dict:
                               ("auc", "acc", "loss") if k in rec["val"]}}
             if "step" in rec and "train" not in out:
                 out["train"] = {k: rec.get(k) for k in ("epoch", "step", "loss", "img_per_s")}
+                out["train"].update({k: rec[k] for k in ("data_wait", "data_wait_max",
+                                                         "world_size") if k in rec})
             if "val" in out and "train" in out:
                 break
     return out
@@ -287,7 +289,7 @@ def system() -> dict:
     if tot:
         out["mem_used_pct"] = round(100 * (1 - avail / tot), 1)
     disks = []
-    for m in ("/", "/mnt/fdt"):
+    for m in ("/", "/mnt/fdt", "/opt/dlami/nvme"):
         if m == "/" or os.path.ismount(m):
             s = os.statvfs(m)
             total = s.f_blocks * s.f_frsize
@@ -296,13 +298,38 @@ def system() -> dict:
                           "avail_gb": round(free / 1e9, 1)})
     out["disk"] = disks
     if shutil.which("nvidia-smi"):
-        r = run(["nvidia-smi", "--query-gpu=utilization.gpu,memory.used,memory.total,"
-                 "temperature.gpu", "--format=csv,noheader,nounits"], timeout=15)
+        r = run(["nvidia-smi", "--query-gpu=" + ",".join(GPU_QUERY), "--format=csv,noheader,nounits"],
+                timeout=15)
         if r and r.returncode == 0:
-            out["gpu"] = [dict(zip(("util_pct", "mem_used_mb", "mem_total_mb", "temp_c"),
-                                   (num(x) for x in ln.split(",")), strict=False))
-                          for ln in r.stdout.decode().splitlines() if ln.strip()]
+            out.update(parse_gpus(r.stdout.decode()))
     return out
+
+
+GPU_QUERY = ("index", "utilization.gpu", "memory.used", "memory.total", "temperature.gpu",
+             "power.draw", "name")
+GPU_KEYS = ("index", "util_pct", "mem_used_mb", "mem_total_mb", "temp_c", "power_w")
+
+
+def parse_gpus(text: str) -> dict:
+    """nvidia-smi CSV (GPU_QUERY order, every GPU) -> {"gpu": [...], "gpu_name", "gpu_summary"}."""
+    gpus, names = [], []
+    for ln in text.splitlines():
+        parts = [x.strip() for x in ln.split(",")]
+        if len(parts) < len(GPU_QUERY):
+            continue
+        g = dict(zip(GPU_KEYS, (num(x) for x in parts[:len(GPU_KEYS)]), strict=True))
+        g["index"] = int(g["index"])
+        gpus.append(g)
+        names.append(",".join(parts[len(GPU_KEYS):]))
+    if not gpus:
+        return {}
+    util = [g["util_pct"] for g in gpus]
+    return {"gpu": gpus, "gpu_name": names[0] if len(set(names)) == 1 else names,
+            "gpu_summary": {"count": len(gpus), "util_avg": round(sum(util) / len(util), 1),
+                            "util_min": min(util), "util_max": max(util),
+                            "mem_used_mb": sum(g["mem_used_mb"] for g in gpus),
+                            "mem_total_mb": sum(g["mem_total_mb"] for g in gpus),
+                            "power_w": round(sum(g["power_w"] for g in gpus), 1)}}
 
 
 def host_keys() -> list[str]:
@@ -416,6 +443,7 @@ class Agent:
             "extend_max_hours": self.st.get("extend_h", 0.0), "extend_cap_hours": self.cap_h,
             "stop_requested": bool(self.st.get("stop_t0")),
             "exit_code": job.get("FDT_EXIT_CODE"),
+            "world_size": int(num(job.get("FDT_WORLD_SIZE"), 0)) or None,
             "ssh_host_keys": host_keys(),
             **system(), **progress(job),
         }

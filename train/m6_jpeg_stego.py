@@ -16,6 +16,15 @@ Spot-friendly:
 At the end: test metrics with the best checkpoint, ONNX export (export/onnx_export.py), upload,
 and a ``DONE.json`` marker in S3 so the launcher does not relaunch a finished run.
 
+Multi-GPU (one machine): ``torchrun --nproc_per_node=N -m train.m6_jpeg_stego ...`` (train/run_train.sh
+does this when nvidia-smi lists more than one GPU). DDP over NCCL; ``--batch-size`` is per GPU,
+the global batch is ``batch-size × N`` (optionally ``--lr-scale linear``). The shards are unpacked
+once into ``--cache-dir`` and memory-mapped (train/m6_dist.py); rank r trains on slice r of every
+global batch of the single-process sample order. Rank 0 logs, checkpoints (without the DDP
+``module.`` prefix, so any world size resumes), uploads, computes the metrics from the gathered
+predictions and exports ONNX. Every rank honours the stop file (agreed every ``--sync-every``
+steps).
+
 Local CPU smoke test:
     uv run --group train --group export python -I -m train.m6_jpeg_stego \
         --data /tmp/fdt-smoke/ds --run-dir /tmp/fdt-smoke/run --epochs 1 --batch-size 8 \
@@ -44,6 +53,7 @@ from fdtlib import dct
 from fdtlib import manifest as mf
 from fdtlib import shards as sh
 from fdtlib.metrics import detection_metrics
+from train import m6_dist as m6d
 
 EXIT_INTERRUPTED = 3
 
@@ -164,8 +174,12 @@ class GpuTransform:
         self.device = device
 
     def __call__(self, batch, augment: bool):
-        y = torch.from_numpy(batch["y"]).to(self.device, non_blocking=True).float()
-        qt = torch.from_numpy(batch["qt"].astype(np.float32)).to(self.device, non_blocking=True)
+        if isinstance(batch["y"], torch.Tensor):  # IndexedStream: (pinned) int16/float32/int64
+            y = batch["y"].to(self.device, non_blocking=True).float()
+            qt = batch["qt"].to(self.device, non_blocking=True)
+        else:
+            y = torch.from_numpy(batch["y"]).to(self.device, non_blocking=True).float()
+            qt = torch.from_numpy(batch["qt"].astype(np.float32)).to(self.device, non_blocking=True)
         coef = y * qt[:, None, None]  # (B, bh, bw, 8, 8) * (B, 1, 1, 8, 8)
         x = dct.idct_blocks_torch(coef, self.d)  # (B, 1, H, W)
         if augment:  # D4 group: flips + transpose keep the 8x8 grid aligned for H = W
@@ -174,7 +188,10 @@ class GpuTransform:
             x = torch.where(m[:, 0, None, None, None], x.flip(-1), x)
             x = torch.where(m[:, 1, None, None, None], x.flip(-2), x)
             x = torch.where(m[:, 2, None, None, None], x.transpose(-1, -2), x)
-        label = torch.from_numpy(batch["label"].astype(np.int64)).to(self.device)
+        if isinstance(batch["label"], torch.Tensor):
+            label = batch["label"].to(self.device, non_blocking=True)
+        else:
+            label = torch.from_numpy(batch["label"].astype(np.int64)).to(self.device)
         return x.contiguous(memory_format=torch.channels_last), label
 
 
@@ -194,6 +211,32 @@ def evaluate(model, paths, tf, args, classes, amp_dtype):
     if not ps:
         return {"n": 0}
     return detection_metrics(np.concatenate(ps), np.concatenate(ls), classes)
+
+
+@torch.no_grad()
+def evaluate_dist(model, ss, tf, args, classes, amp_dtype, dd, pin=False):
+    """Like :func:`evaluate`, on the unpacked shards: every rank scores a contiguous share, the
+    predictions are gathered in rank order (= natural order) and rank 0 computes the metrics.
+    Other ranks return ``{}``."""
+    model.eval()
+    ps, ls = [], []
+    batches = m6d.eval_batches(ss, args.batch_size * 2, dd.world, dd.rank)
+    for batch in m6d.IndexedStream(ss, batches, args.loader_threads, pin=pin):
+        x, y = tf(batch, augment=False)
+        with torch.autocast(tf.device.type, dtype=amp_dtype, enabled=amp_dtype is not None):
+            logits = model(x)
+        prob = logits.float().softmax(1)
+        ps.append((1 - prob[:, 0]).cpu().numpy())
+        ls.append(y.cpu().numpy())
+    model.train()
+    p = np.concatenate(ps) if ps else np.zeros(0, np.float32)
+    lab = np.concatenate(ls) if ls else np.zeros(0, np.int64)
+    p, lab = dd.gather_cat(p), dd.gather_cat(lab)
+    if not dd.main:
+        return {}
+    if len(p) == 0:
+        return {"n": 0}
+    return detection_metrics(p, lab, classes)
 
 
 # --------------------------------------------------------------------------- model
@@ -224,8 +267,13 @@ def parse_args(argv):
     ap.add_argument("--pretrained", action=argparse.BooleanOptionalAction, default=True)
     ap.add_argument("--stem-stride", type=int, default=2, choices=(1, 2))
     ap.add_argument("--epochs", type=int, default=25)
-    ap.add_argument("--batch-size", type=int, default=64)
+    ap.add_argument("--batch-size", type=int, default=64,
+                    help="per GPU (process); the global batch is batch-size x world size")
     ap.add_argument("--lr", type=float, default=1e-3)
+    ap.add_argument("--lr-scale", choices=("none", "linear"), default="none",
+                    help="linear: lr x global batch / --lr-base-batch (multi-GPU); none: lr as given")
+    ap.add_argument("--lr-base-batch", type=int, default=64,
+                    help="global batch at which --lr applies unchanged with --lr-scale linear")
     ap.add_argument("--weight-decay", type=float, default=1e-2)
     ap.add_argument("--warmup-epochs", type=float, default=1.0)
     ap.add_argument("--dropout", type=float, default=0.2)
@@ -240,40 +288,84 @@ def parse_args(argv):
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--log-every", type=int, default=50)
     ap.add_argument("--no-export", action="store_true")
+    ap.add_argument("--cache-dir", type=Path, default=None,
+                    help="unpack the shards here once (uncompressed .npy) and memory-map them; "
+                         "default with more than one process: <data>.unpacked next to --data")
+    ap.add_argument("--loader-threads", type=int, default=3,
+                    help="batch-gathering threads per process (with --cache-dir / multi-GPU)")
+    ap.add_argument("--unpack-jobs", type=int, default=0,
+                    help="processes per rank for unpacking (0 = CPUs / world size)")
+    ap.add_argument("--sync-every", type=int, default=10,
+                    help="multi-GPU: steps between the ranks' stop-file agreement")
     return ap.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    dd = m6d.Dist()
+    try:
+        return _main(args, dd)
+    finally:
+        dd.close()
+
+
+def _main(args, dd: m6d.Dist) -> int:
     run = args.run_dir
     run.mkdir(parents=True, exist_ok=True)
-    s3 = S3Run(args.s3_run)
-    jargs = {k: (str(v) if isinstance(v, Path) else v) for k, v in vars(args).items()}
-
-    if s3.get("DONE.json", run / "DONE.json"):
-        print("run already finished (DONE.json in S3); nothing to do")
-        return 0
-
-    index = sh.load_index(args.data)
-    classes = index["classes"]
-    if args.verify_shards:
-        t0 = time.time()
-        for s in index["shards"]:
-            if mf.sha256_file(args.data / s["path"]) != s["sha256"]:
-                raise SystemExit(f"shard hash mismatch: {s['path']}")
-        print(f"verified {len(index['shards'])} shards in {time.time() - t0:.0f}s")
-    train_paths = [args.data / s["path"] for s in sh.shards_of(index, "train")]
-    val_paths = [args.data / s["path"] for s in sh.shards_of(index, "val")]
-    test_paths = [args.data / s["path"] for s in sh.shards_of(index, "test")]
-    n_train = index["splits"].get("train", 0)
-    steps_per_epoch = max(1, n_train // args.batch_size)
-    total_steps = steps_per_epoch * args.epochs
-    warmup = max(1, int(args.warmup_epochs * steps_per_epoch))
-
     device = torch.device(("cuda" if torch.cuda.is_available() else "cpu")
                           if args.device == "auto" else args.device)
     if device.type == "cuda" and not torch.cuda.is_available():
         raise SystemExit("CUDA requested but not available (driver too old for this torch build?)")
+    if dd.enabled and device.type == "cuda":
+        device = torch.device("cuda", dd.local_rank)
+    dd.init(device)
+    say = print if dd.main else (lambda *a, **k: None)
+    # only rank 0 talks to S3 (uploads, checkpoint download); the others share its local files
+    s3 = S3Run(args.s3_run if dd.main else None)
+    world, gbatch = dd.world, args.batch_size * dd.world
+    lr_base = args.lr * (gbatch / args.lr_base_batch if args.lr_scale == "linear" else 1.0)
+    jargs = {k: (str(v) if isinstance(v, Path) else v) for k, v in vars(args).items()}
+    jargs.update(world_size=world, global_batch=gbatch, lr_effective=lr_base)
+
+    if dd.any(dd.main and s3.get("DONE.json", run / "DONE.json")):
+        say("run already finished (DONE.json in S3); nothing to do")
+        return 0
+    if dd.main:
+        (run / "INTERRUPTED").unlink(missing_ok=True)
+
+    index = sh.load_index(args.data)
+    classes = index["classes"]
+    if args.verify_shards:  # each rank checks its share
+        t0 = time.time()
+        for i, s in enumerate(index["shards"]):
+            if i % world == dd.rank and mf.sha256_file(args.data / s["path"]) != s["sha256"]:
+                raise SystemExit(f"shard hash mismatch: {s['path']}")
+        dd.barrier()
+        say(f"verified {len(index['shards'])} shards in {time.time() - t0:.0f}s")
+    train_info, val_info, test_info = (sh.shards_of(index, k) for k in ("train", "val", "test"))
+    train_paths = [args.data / s["path"] for s in train_info]
+    val_paths = [args.data / s["path"] for s in val_info]
+    test_paths = [args.data / s["path"] for s in test_info]
+    n_train = index["splits"].get("train", 0)
+    steps_per_epoch = max(1, n_train // gbatch)
+    total_steps = steps_per_epoch * args.epochs
+    warmup = max(1, int(args.warmup_epochs * steps_per_epoch))
+
+    # multi-GPU (or --cache-dir): unpacked, memory-mapped shards; else the original ShardStream
+    indexed = dd.enabled or args.cache_dir is not None
+    pin = device.type == "cuda"
+    if indexed:
+        cache = args.cache_dir or args.data.parent / f"{args.data.name}.unpacked"
+        t0 = time.time()
+        jobs = args.unpack_jobs or max(1, (os.cpu_count() or 1) // world)
+        n_new = m6d.unpack_all(args.data, index["shards"], cache, jobs, dd.rank, world)
+        n_new = int(dd.sum(n_new))
+        dd.barrier()
+        say(f"unpacked {n_new} shards into {cache} in {time.time() - t0:.0f}s "
+            f"({len(index['shards']) - n_new} cached)")
+        sets = {k: m6d.ShardSet(cache, v) for k, v in
+                (("train", train_info), ("val", val_info), ("test", test_info))}
+
     torch.manual_seed(args.seed)
     torch.backends.cudnn.benchmark = True
     torch.backends.cuda.matmul.allow_tf32 = True
@@ -283,27 +375,51 @@ def main(argv: list[str] | None = None) -> int:
         amp_dtype = torch.float16
 
     model = build_model(args, len(classes)).to(device).to(memory_format=torch.channels_last)
-    opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=args.weight_decay)
+    opt = torch.optim.AdamW(model.parameters(), lr=lr_base, weight_decay=args.weight_decay)
     scaler = torch.amp.GradScaler(device.type, enabled=amp_dtype is torch.float16)
     # balance cover (1 per group) against the stego classes (len(classes)-1 per group)
     cw = torch.ones(len(classes), device=device)
     cw[0] = len(classes) - 1
-    fwd = torch.compile(model) if args.compile else model
 
     state = {"epoch": 0, "shards_done": 0, "step": 0, "best_auc": -1.0, "history": []}
     ckpt = run / "last.pt"
-    if not ckpt.exists():
+    if dd.main and not ckpt.exists():
         s3.get("ckpt/last.pt", ckpt)
+    if dd.main and ckpt.exists():
+        s3.get("best.pt", run / "best.pt")
+    dd.barrier()
     if ckpt.exists():
         c = torch.load(ckpt, map_location=device, weights_only=False)
-        model.load_state_dict(c["model"])
+        model.load_state_dict(m6d.strip_module(c["model"]))
         opt.load_state_dict(c["opt"])
         scaler.load_state_dict(c["scaler"])
         state = c["state"]
-        s3.get("best.pt", run / "best.pt")
-        print(f"resumed at epoch {state['epoch']} shard {state['shards_done']} step {state['step']}")
+        cargs = c.get("args") or {}
+        old_g = state.get("global_batch") or cargs.get("global_batch") or cargs.get(
+            "batch_size", args.batch_size)
+        if old_g != gbatch:  # other world size / batch: keep the place in the LR schedule
+            say(f"global batch {old_g} -> {gbatch}: step {state['step']} -> "
+                f"{round(state['step'] * old_g / gbatch)}")
+            state["step"] = round(state["step"] * old_g / gbatch)
+        say(f"resumed at epoch {state['epoch']} shard {state['shards_done']} step {state['step']}"
+            f" (checkpoint world size {cargs.get('world_size', 1)}, now {world})")
+    state["global_batch"] = gbatch
+    if not indexed:  # ShardStream resumes by shards only
+        state.pop("samples_done", None)
+    if dd.enabled:  # different augmentation draws per rank (weights are synced by DDP)
+        torch.manual_seed(args.seed + 1000 * dd.rank)
 
-    def save(sync: bool = False):
+    net = model
+    if dd.enabled:
+        from torch.nn.parallel import DistributedDataParallel as DDP
+
+        net = DDP(model, device_ids=[device.index] if device.type == "cuda" else None,
+                  gradient_as_bucket_view=True)
+    fwd = torch.compile(net) if args.compile else net
+
+    def save(sync: bool = False):  # rank 0 only; the raw model, no "module." prefix
+        if not dd.main:
+            return
         tmp = run / "last.pt.tmp"
         torch.save({"model": model.state_dict(), "opt": opt.state_dict(),
                     "scaler": scaler.state_dict(), "state": state, "args": jargs,
@@ -312,21 +428,53 @@ def main(argv: list[str] | None = None) -> int:
         s3.put(ckpt, "ckpt/last.pt", wait=sync)
         s3.put(run / "train_log.jsonl", "train_log.jsonl", wait=sync)
 
-    log = open(run / "train_log.jsonl", "a")
+    def run_eval(split: str, paths):
+        if indexed:
+            return evaluate_dist(model, sets[split], tf, args, classes, amp_dtype, dd, pin)
+        return evaluate(model, paths, tf, args, classes, amp_dtype)
+
+    log = open(run / "train_log.jsonl", "a") if dd.main else None
+
+    def emit(rec: dict):
+        if log:
+            log.write(json.dumps(rec) + "\n")
+            log.flush()
+        say(json.dumps(rec))
+
     tf = GpuTransform(device)
     last_ckpt = time.time()
     interrupted = False
-    print(f"device={device} amp={amp_dtype} train={n_train} steps/epoch={steps_per_epoch} "
-          f"classes={classes}")
+    say(f"device={device} amp={amp_dtype} train={n_train} steps/epoch={steps_per_epoch} "
+        f"classes={classes}")
+    say(f"world_size={world} batch/gpu={args.batch_size} global_batch={gbatch} "
+        f"lr={lr_base:g} (--lr {args.lr:g}, --lr-scale {args.lr_scale}) warmup_steps={warmup} "
+        f"loader={'unpacked+mmap' if indexed else 'npz ShardStream'}")
 
     while state["epoch"] < args.epochs and not interrupted:
         ep = state["epoch"]
-        t_ep, seen, t_log = time.time(), 0, time.time()
-        stream = ShardStream(train_paths, args.batch_size, shuffle=True, seed=args.seed,
-                             epoch=ep, skip_shards=state["shards_done"])
-        for batch in stream:
+        t_ep, seen, t_log, wait = time.time(), 0, time.time(), 0.0
+        if indexed:
+            seq = m6d.train_sequence(sets["train"], args.seed, ep)
+            done = state.get("samples_done")
+            if done is None:  # checkpoint from the ShardStream path
+                done = m6d.samples_before_shard(sets["train"], args.seed, ep,
+                                                state["shards_done"])
+            stream = m6d.IndexedStream(
+                sets["train"], m6d.train_batches(seq, args.batch_size, world, dd.rank,
+                                                 done // gbatch),
+                args.loader_threads, pin=pin)
+        else:
+            stream = ShardStream(train_paths, args.batch_size, shuffle=True, seed=args.seed,
+                                 epoch=ep, skip_shards=state["shards_done"])
+        it = iter(stream)
+        while True:
+            t_w = time.perf_counter()
+            batch = next(it, None)
+            wait += time.perf_counter() - t_w
+            if batch is None:
+                break
             for g in opt.param_groups:
-                g["lr"] = lr_at(state["step"], total_steps, warmup, args.lr)
+                g["lr"] = lr_at(state["step"], total_steps, warmup, lr_base)
             x, y = tf(batch, augment=True)
             with torch.autocast(device.type, dtype=amp_dtype, enabled=amp_dtype is not None):
                 logits = fwd(x)
@@ -340,57 +488,71 @@ def main(argv: list[str] | None = None) -> int:
             scaler.update()
             state["step"] += 1
             state["shards_done"] = batch["shards_done"]
+            if indexed:
+                state["samples_done"] = batch["samples_done"]
             seen += len(y)
             if state["step"] % args.log_every == 0:
                 dt = time.time() - t_log
                 rec = {"t": time.time(), "epoch": ep, "step": state["step"], "loss": loss.item(),
-                       "lr": opt.param_groups[0]["lr"], "img_per_s": seen / max(dt, 1e-9)}
-                log.write(json.dumps(rec) + "\n")
-                log.flush()
-                print(json.dumps(rec))
-                seen, t_log = 0, time.time()
-            if args.stop_file and args.stop_file.exists():
-                print("stop file found (spot interruption?) - checkpointing and exiting")
+                       "lr": opt.param_groups[0]["lr"], "img_per_s": seen * world / max(dt, 1e-9),
+                       "data_wait": round(wait / max(dt, 1e-9), 4)}
+                if dd.enabled:
+                    rec["data_wait_max"] = round(dd.max(rec["data_wait"]), 4)
+                    rec["world_size"] = world
+                emit(rec)
+                seen, t_log, wait = 0, time.time(), 0.0
+            stop = bool(args.stop_file and args.stop_file.exists())
+            if dd.enabled:  # all ranks must leave the loop at the same step
+                stop = dd.any(stop) if state["step"] % args.sync_every == 0 else False
+            if stop:
+                say("stop file found (spot interruption?) - checkpointing and exiting")
                 save(sync=True)
                 interrupted = True
                 break
-            if time.time() - last_ckpt > args.ckpt_minutes * 60:
+            if dd.main and time.time() - last_ckpt > args.ckpt_minutes * 60:
                 save()
                 last_ckpt = time.time()
             if args.max_steps and state["step"] >= args.max_steps:
                 break
         if interrupted:
             break
-        val = evaluate(model, val_paths, tf, args, classes, amp_dtype)
-        rec = {"t": time.time(), "epoch": ep, "val": val, "epoch_s": time.time() - t_ep}
-        state["history"].append(rec)
-        log.write(json.dumps(rec) + "\n")
-        log.flush()
-        print(json.dumps(rec))
+        val = run_eval("val", val_paths)
         state["epoch"] += 1
         state["shards_done"] = 0
-        score = val.get("auc", float("nan"))
-        improved = not math.isnan(score) and score > state["best_auc"]
-        if improved or not (run / "best.pt").exists():
-            if improved:
-                state["best_auc"] = score
-            torch.save({"model": model.state_dict(), "classes": classes, "args": jargs,
-                        "tile": index["tile"], "epoch": ep, "val": val}, run / "best.pt")
-            s3.put(run / "best.pt", "best.pt")
-        save()
+        if indexed:
+            state["samples_done"] = 0
+        if dd.main:
+            rec = {"t": time.time(), "epoch": ep, "val": val, "epoch_s": time.time() - t_ep}
+            state["history"].append(rec)
+            emit(rec)
+            score = val.get("auc", float("nan"))
+            improved = not math.isnan(score) and score > state["best_auc"]
+            if improved or not (run / "best.pt").exists():
+                if improved:
+                    state["best_auc"] = score
+                torch.save({"model": model.state_dict(), "classes": classes, "args": jargs,
+                            "tile": index["tile"], "epoch": ep, "val": val}, run / "best.pt")
+                s3.put(run / "best.pt", "best.pt")
+            save()
         last_ckpt = time.time()
         if args.max_steps and state["step"] >= args.max_steps:
             break
 
-    log.close()
+    if log:
+        log.close()
     if interrupted:
+        if dd.main:
+            (run / "INTERRUPTED").write_text(json.dumps({"t": time.time(), "step": state["step"]}))
         s3.flush()
         return EXIT_INTERRUPTED
 
     # ---- final: test metrics with the best weights, export, upload, DONE marker
+    dd.barrier()  # best.pt is written by rank 0
     best = torch.load(run / "best.pt", map_location=device, weights_only=False)
-    model.load_state_dict(best["model"])
-    test = evaluate(model, test_paths, tf, args, classes, amp_dtype)
+    model.load_state_dict(m6d.strip_module(best["model"]))
+    test = run_eval("test", test_paths)
+    if not dd.main:
+        return 0
     metrics = {"dataset": {k: index[k] for k in ("tile", "classes", "families", "licences",
                                                  "ship_ok", "splits", "content_sha256")},
                "best_epoch": best["epoch"], "val": best["val"], "test": test,

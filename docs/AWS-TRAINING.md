@@ -351,6 +351,7 @@ Set `FDT_PROFILE` in `aws/config.env`, or put it in front of one command:
 FDT_PROFILE=default aws/launch_train.sh      # g5.xlarge first (the primary pick)
 FDT_PROFILE=cheap   aws/launch_train.sh      # L4/T4, Spot only: lowest price per hour, slower
 FDT_PROFILE=fast    aws/launch_train.sh      # L40S / RTX PRO 4500: result in ≈ 3–4 h
+FDT_PROFILE=multi   aws/launch_train.sh      # 8× H200 (p5en.48xlarge), Spot only: see "Multi-GPU training"
 FDT_DRY_RUN=1 FDT_PROFILE=fast aws/launch_train.sh   # print what would launch; no AWS call, no cost
 ```
 
@@ -360,6 +361,7 @@ FDT_DRY_RUN=1 FDT_PROFILE=fast aws/launch_train.sh   # print what would launch; 
 | `default` | `g5.xlarge g6.xlarge` | 1 | 12 |
 | `cheap` | `g6.xlarge g4dn.xlarge g6.2xlarge g4dn.2xlarge` | **0** (Spot only: on-demand L4/T4 runs cost more than on-demand g5) | 14 |
 | `fast` | `g6e.xlarge g7.2xlarge` | 1 | 5 |
+| `multi` | `p5en.48xlarge` (8× H200, torchrun + DDP) | **0** (Spot only; the launcher refuses on-demand for it) | 2 (and `FDT_EXTEND_CAP_HOURS=1`) |
 
 - The profile sets only these three values. A variable you set in the environment wins over the
   profile, and the profile wins over `aws/config.env`. So
@@ -488,6 +490,132 @@ aws/cleanup.sh                     # must report "no fdt instances running"
   in its profile. A changed order is a one-line change in `apply_train_profile` in `aws/common.sh`.
 - Expected: A10G ≈ 700 img/s (KF5). If the T4 run fails at once with a CUDA error, the PyPI
   torch build has no kernels for the T4 (sm_75, *unverified*); drop g4dn from `cheap`.
+
+## Multi-GPU training (p5en.48xlarge)
+
+Status: 2026-12-18. Code tested locally (CPU, gloo, 2 processes); **not yet run on a
+p5en.48xlarge**. Throughput figures for the H200 below are estimates until that test has run.
+
+### Measured single-GPU throughput (2026-12-18, eu-north-1, dataset v1-256)
+
+EfficientNet-B0, batch 64, bf16, `--stem-stride 1` unless marked; `img_per_s` from
+`train_log.jsonl`.
+
+| Instance | GPU | img/s `--stem-stride 1` | img/s `--stem-stride 2` | On-demand US$/h | Spot US$/h (lowest AZ, 2026-12-18) |
+|---|---|---|---|---|---|
+| g5.xlarge | A10G | 222 | ≈ 785 | 1.067 | 0.561 |
+| g6e.xlarge | L40S | 327 | – | 1.974 | 0.958 |
+| g7.2xlarge | RTX PRO 4500 Blackwell | 349 | – | 2.673 | 0.684 |
+| g7e.2xlarge | RTX PRO 6000 Blackwell | 721 | – | 4.852 | 2.222 |
+| g7.4xlarge, g7e.8xlarge, p5.4xlarge | (not benchmarked; p5.4xlarge had no Spot capacity in any AZ) | – | – | 3.227 / 7.600 / 7.362 | 0.603 / 0.760 / 3.584 |
+| **p5en.48xlarge** | **8× H200 141 GB** | ≈ 8,000–10,000 total *(estimate)* | – | 67.727 | 13.728 (1a), 17.980 (1c) |
+
+Best result so far: `--stem-stride 1 --lr 1e-3` (lr 3e-4 was worse), val AUC 0.672 after
+2.5 epochs. A 25-epoch `stem1` run is 8.0M training samples: ≈ 3.1 h on g7e.2xlarge, ≈ 6.5–7 h
+on g6e/g7, ≈ 10 h on g5 (plus validation and boot). Hence the 8-GPU path.
+
+### How it works
+
+- `train/run_train.sh` counts the GPUs (`nvidia-smi -L`). One GPU: the trainer runs exactly as
+  before. More than one: `python -I -m torch.distributed.run --standalone --nproc_per_node=<GPUs>
+  -m train.m6_jpeg_stego --cache-dir <NVMe>/unpacked/<dataset> ...` (DDP over NCCL, one process
+  per GPU). `FDT_NPROC=1` forces the single-process path on a multi-GPU box.
+- **Data.** Each sample is 128 KiB of int16 coefficients; 8 GPUs need ≈ 1.2 GB/s. zlib inflates
+  only ≈ 1,600 samples/s per core (measured locally), so the ranks first unpack the 197 shards
+  in parallel (each rank a share, CPUs ÷ 8 processes each) into uncompressed `.npy` files on the
+  instance-store NVMe (≈ 52 GB for v1-256, once per instance, about a minute) and then
+  memory-map them. The page cache keeps one copy for all ranks (2 TB RAM). A memory-mapped
+  gather runs at ≈ 11,000 samples/s per thread; each rank uses `--loader-threads 3` threads that
+  write into pinned memory, so the copy to the GPU is asynchronous.
+- **Order.** The single-process sample order (shuffled shards, shuffled cover groups, cover next
+  to its stego versions) is cut into global batches of `batch-size × GPUs`; rank r trains on
+  slice r. Every rank does the same number of steps; the union of the rank batches is the
+  single-process batch of the global size (tested).
+- **Batch and LR.** `--batch-size` is per GPU; the log prints `global_batch`. `--lr-scale linear`
+  multiplies `--lr` by `global batch / --lr-base-batch` (default 64); `none` (the default) keeps
+  `--lr` as given. Warm-up stays `--warmup-epochs` (1 epoch = 625 steps at global batch 512).
+  BatchNorm statistics stay per GPU (64 samples, as on one GPU).
+- **Rank 0** writes `train_log.jsonl` (now with `data_wait`, the share of time the loop waited
+  for data, `data_wait_max` over all ranks, and `world_size`), checkpoints, uploads, computes the
+  metrics and exports ONNX. Validation and test run on all ranks; the predictions are gathered
+  in the original order, so `metrics.json` is computed exactly as on one GPU (tested against the
+  single-process code with the same weights).
+- **Stop and resume.** All ranks watch the stop file (Spot notice, `aws/control.sh stop`) and
+  agree every `--sync-every` (10) steps, then rank 0 checkpoints and every rank exits; the trainer
+  writes `INTERRUPTED`, so `run_train.sh` reports exit code 3 as before (torchrun itself says 1).
+  Checkpoints hold the plain model (no `module.` prefix) and the global batch; a run resumes
+  with any number of GPUs. With another global batch the step counter is rescaled, so the LR
+  schedule continues at the same fraction of the run.
+- **Heartbeat.** `fdt-agent` reports every GPU (index, utilisation, memory, temperature, power),
+  a summary (`gpu_summary`: average/min utilisation, memory, power) and the world size;
+  `aws/status.sh` prints a summary line and one line per GPU.
+
+### Running it
+
+```bash
+FDT_DRY_RUN=1 FDT_PROFILE=multi aws/launch_train.sh   # resolved choice, worst case; no AWS call
+FDT_PROFILE=multi FDT_RUN_ID=m6-stem1-8gpu FDT_DATASET=v1-256 \
+FDT_TRAIN_ARGS="--epochs 25 --stem-stride 1 --batch-size 64 --lr 1e-3 --lr-scale linear --amp bf16 --ckpt-minutes 5" \
+  nohup aws/launch_train.sh > /tmp/fdt-8gpu.log 2>&1 &
+aws/status.sh m6-stem1-8gpu          # every 2 min: all 8 GPUs busy? data_wait small?
+```
+
+- **Recommended for 8 GPUs:** per-GPU batch 64 → global 512, `--lr-scale linear` (lr 1e-3 ×
+  512/64 = 8e-3) with the existing 1-epoch warm-up. This is the usual rule, but 8e-3 is high for
+  AdamW and is **not yet validated** against the single-GPU val AUC. If val AUC after 3 epochs lags
+  the single-GPU run (0.672 after 2.5 epochs), use `--lr-scale none --lr 3e-3` (≈ square-root
+  scaling). For a result directly comparable with single-GPU runs, `--lr-scale none` keeps
+  lr 1e-3 at 8× fewer steps.
+- `multi` is Spot only: `launch_train.sh` refuses `FDT_TRAIN_MARKET=on-demand` and
+  `FDT_ONDEMAND_FALLBACK=1` for p5en.48xlarge (on-demand US$67.73/h). Hard stop 2 h, extension
+  cap 1 h.
+- The cost line printed before launch shows the strict worst case at the on-demand price
+  (US$135 for 2 h) and the Spot hint (≈ US$27 for 2 h at US$13.73/h). A normal run ends long
+  before the hard stop.
+- Spot capacity for P types in Stockholm was scarce on 2026-12-18 (p5.4xlarge: none in any AZ).
+  List subnets in all three AZs (`FDT_SUBNET_IDS`) and give up after three attempts rather than
+  falling back to on-demand.
+
+**Estimate for a 25-epoch `stem1` run** *(estimate, to be replaced by the first measurement)*:
+8.0M training samples at ≈ 8,000–10,000 img/s ≈ 13–17 min, validation ≈ 1 min, boot +
+`uv sync` + dataset sync + unpack ≈ 10–12 min: **≈ 0.4–0.5 h, ≈ US$5.5–7 on Spot in 1a**
+(US$7–9 in 1c). The same run on one g7e.2xlarge (721 img/s) takes ≈ 3.3 h and ≈ US$7.5 on Spot:
+the 8-GPU box costs about the same per run and is ≈ 7× faster.
+
+### Quotas and permissions (owner)
+
+- p5en.48xlarge uses **192 vCPUs** of "Running On-Demand P instances" (192 granted) and of
+  "All P Spot Instance Requests" (384 granted): one instance at a time.
+- The operator's IAM policy must list `p5en.48xlarge` among the allowed `ec2:InstanceType`
+  values of its `ec2:RunInstances` statement. If a launch fails with `UnauthorizedOperation`, add
+  it, e.g.
+
+  ```json
+  {"Effect": "Allow", "Action": "ec2:RunInstances",
+   "Resource": "arn:aws:ec2:eu-north-1:<account-id>:instance/*",
+   "Condition": {"StringEquals": {"ec2:InstanceType": ["p5en.48xlarge"]}}}
+  ```
+
+  (or add `"p5en.48xlarge"` to the existing list of instance types in that statement).
+
+### First AWS test (not run yet, pending the owner's go)
+
+Budget at most US$8: one Spot p5en.48xlarge, 1 epoch at `--stem-stride 1`, to measure total and
+per-GPU img/s, GPU utilisation and `data_wait`:
+
+```bash
+FDT_PROFILE=multi FDT_RUN_ID=mgpu-test-1 FDT_DATASET=v1-256 \
+FDT_TRAIN_MAX_HOURS=1 FDT_EXTEND_CAP_HOURS=0 FDT_ONDEMAND_FALLBACK=0 FDT_MAX_RELAUNCHES=2 \
+FDT_TRAIN_ARGS="--epochs 1 --max-steps 1500 --stem-stride 1 --batch-size 64 --lr-scale linear --log-every 50 --ckpt-minutes 5" \
+  nohup aws/launch_train.sh > /tmp/fdt-mgpu-test-1.log 2>&1 &
+```
+
+Watch it every 2 minutes (`aws/status.sh mgpu-test-1`); if GPUs idle, the heartbeat goes stale
+or nothing progresses for 10 min: `aws/control.sh mgpu-test-1 stop`, then
+`aws/cleanup.sh --terminate`. `FDT_MAX_RELAUNCHES=2` allows three launch attempts 5 min apart.
+Expected ≈ 20–25 min of instance time (one epoch is 625 steps at
+global batch 512, so `--max-steps 1500` does not bind) ≈ US$5–6 at US$13.73/h. Without Spot
+capacity after 3 attempts (15 min): give up, no on-demand.
 
 ## Instance recommendation and cost estimate
 

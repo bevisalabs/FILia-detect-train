@@ -10,7 +10,7 @@ die() { log "ERROR: $*"; exit 1; }
 
 # Names of variables the caller set in the environment (before load_config); see apply_train_profile.
 declare -A FDT_FROM_ENV=()
-for _v in FDT_TRAIN_INSTANCE_TYPES FDT_TRAIN_MAX_HOURS FDT_ONDEMAND_FALLBACK; do
+for _v in FDT_TRAIN_INSTANCE_TYPES FDT_TRAIN_MAX_HOURS FDT_ONDEMAND_FALLBACK FDT_EXTEND_CAP_HOURS; do
   [[ -n "${!_v+x}" ]] && FDT_FROM_ENV[$_v]=1
 done
 unset _v
@@ -252,8 +252,9 @@ launch_and_watch() {
 }
 
 # ---------------------------------------------------------------- GPU training profiles
-# FDT_PROFILE=cheap|default|fast picks the GPU types, the on-demand fallback and the hard stop in
-# one setting (docs/AWS-TRAINING.md, "Choosing the instance type"). Empty = no profile: the values
+# FDT_PROFILE=cheap|default|fast|multi picks the GPU types, the on-demand fallback and the hard stop
+# in one setting (docs/AWS-TRAINING.md, "Choosing the instance type"; multi = one p5en.48xlarge,
+# 8x H200, Spot only, "Multi-GPU training"). Empty = no profile: the values
 # from aws/config.env are used unchanged. A variable set in the caller's environment always wins
 # over the profile; the profile wins over aws/config.env. Training arguments (batch size, AMP)
 # are the same for every profile, so runs stay comparable.
@@ -263,7 +264,17 @@ launch_and_watch() {
 declare -A FDT_OD_PRICE=(
   [g4dn.xlarge]=0.558 [g4dn.2xlarge]=0.798 [g5.xlarge]=1.067 [g5.2xlarge]=1.285
   [g6.xlarge]=0.854 [g6.2xlarge]=1.037 [g6e.xlarge]=1.974 [g6e.2xlarge]=2.378 [g7.2xlarge]=2.673
+  [g7.4xlarge]=3.227 [g7e.2xlarge]=4.852 [g7e.8xlarge]=7.600 [p5.4xlarge]=7.362
+  [p5en.48xlarge]=67.727
 )
+# Lowest Spot price seen in eu-north-1 on 2026-12-18 (describe-spot-price-history); a hint only.
+declare -A FDT_SPOT_HINT=(
+  [g5.xlarge]=0.561 [g6e.xlarge]=0.958 [g7.2xlarge]=0.684 [g7.4xlarge]=0.603
+  [g7e.2xlarge]=2.222 [g7e.8xlarge]=0.760 [p5.4xlarge]=3.584 [p5en.48xlarge]=13.728
+)
+# Types with more than one GPU (train/run_train.sh then starts torchrun). Only p5en.48xlarge is
+# allowed (docs/AGENT-TRAINING-INSTRUCTIONS.md §0.5), and only on Spot.
+FDT_MULTI_GPU_TYPES="p5en.48xlarge"
 
 apply_train_profile() {
   local types hours fallback
@@ -272,12 +283,26 @@ apply_train_profile() {
     default) types="g5.xlarge g6.xlarge"; hours=12; fallback=1 ;;
     cheap)   types="g6.xlarge g4dn.xlarge g6.2xlarge g4dn.2xlarge"; hours=14; fallback=0 ;;
     fast)    types="g6e.xlarge g7.2xlarge"; hours=5; fallback=1 ;;
-    *) die "unknown FDT_PROFILE '${FDT_PROFILE}' (use cheap, default or fast)" ;;
+    multi)   types="p5en.48xlarge"; hours=2; fallback=0
+             # an extension costs ~US$14-68 per hour here: at most 1 h unless set explicitly
+             [[ -n "${FDT_FROM_ENV[FDT_EXTEND_CAP_HOURS]:-}" ]] || FDT_EXTEND_CAP_HOURS=1
+             export FDT_EXTEND_CAP_HOURS ;;
+    *) die "unknown FDT_PROFILE '${FDT_PROFILE}' (use cheap, default, fast or multi)" ;;
   esac
   [[ -n "${FDT_FROM_ENV[FDT_TRAIN_INSTANCE_TYPES]:-}" ]] || FDT_TRAIN_INSTANCE_TYPES="$types"
   [[ -n "${FDT_FROM_ENV[FDT_TRAIN_MAX_HOURS]:-}" ]] || FDT_TRAIN_MAX_HOURS="$hours"
   [[ -n "${FDT_FROM_ENV[FDT_ONDEMAND_FALLBACK]:-}" ]] || FDT_ONDEMAND_FALLBACK="$fallback"
   export FDT_TRAIN_INSTANCE_TYPES FDT_TRAIN_MAX_HOURS FDT_ONDEMAND_FALLBACK
+}
+
+# Multi-GPU types run on Spot only (on-demand p5en.48xlarge is US$67.73/h).
+check_multi_gpu_market() {
+  local t
+  for t in $FDT_TRAIN_INSTANCE_TYPES; do
+    [[ " $FDT_MULTI_GPU_TYPES " == *" $t "* ]] || continue
+    [[ "${FDT_TRAIN_MARKET:-spot}" == spot ]] || die "$t is Spot only (FDT_TRAIN_MARKET=${FDT_TRAIN_MARKET})"
+    [[ "${FDT_ONDEMAND_FALLBACK:-0}" == 0 ]] || die "$t is Spot only: set FDT_ONDEMAND_FALLBACK=0 (or FDT_PROFILE=multi)"
+  done
 }
 
 # Upper bound for one instance: every hour up to the hard stop at the dearest on-demand type of
@@ -294,6 +319,14 @@ check_train_budget() {
   worst="$(awk -v p="$max" -v h="${FDT_TRAIN_MAX_HOURS:-12}" 'BEGIN{printf "%.2f", p*h}')"
   log "worst case per instance: US\$${worst} (${FDT_TRAIN_MAX_HOURS:-12} h at US\$${max}/h on-demand)${unknown:+; no price for:$unknown}"
   log "with the largest extension (aws/control.sh extend, cap FDT_EXTEND_CAP_HOURS=${FDT_EXTEND_CAP_HOURS:-6} h): US\$$(awk -v p="$max" -v h="${FDT_TRAIN_MAX_HOURS:-12}" -v e="${FDT_EXTEND_CAP_HOURS:-6}" 'BEGIN{printf "%.2f", p*(h+e)}')"
+  if [[ "${FDT_TRAIN_MARKET:-spot}" == spot && "${FDT_ONDEMAND_FALLBACK:-0}" == 0 ]]; then
+    local hint="" sp
+    for t in $FDT_TRAIN_INSTANCE_TYPES; do
+      sp="${FDT_SPOT_HINT[$t]:-}"
+      [[ -n "$sp" ]] && hint+=" $t US\$${sp}/h -> US\$$(awk -v p="$sp" -v h="${FDT_TRAIN_MAX_HOURS:-12}" 'BEGIN{printf "%.2f", p*h}') for ${FDT_TRAIN_MAX_HOURS:-12} h;"
+    done
+    [[ -n "$hint" ]] && log "Spot only; lowest Spot price seen 2026-12-18 (a hint, check describe-spot-price-history):${hint}"
+  fi
   if awk -v w="$worst" -v b="${FDT_RUN_BUDGET_USD:-15}" 'BEGIN{exit !(w>b)}'; then
     log "WARNING: worst case exceeds the per-run budget of US\$${FDT_RUN_BUDGET_USD:-15}; a normal 256² run costs far less (see docs/AWS-TRAINING.md), but watch it"
   fi
