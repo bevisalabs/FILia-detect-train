@@ -88,7 +88,7 @@ smaller GPU brings that down by roughly 5×.
 
 ### 0. Local prerequisites
 
-- AWS CLI v2, signed in (`aws sts get-caller-identity` works); `git`, `uv` ≥ 0.11.
+- AWS CLI v2, signed in (`aws sts get-caller-identity` works); `git`, `uv` ≥ 0.14 (the version in `FDT_UV_VERSION`; uv.lock is written by it).
 - `cp aws/config.env.example aws/config.env`, then set `FDT_BUCKET` (globally unique) and
   `AWS_REGION`. The config holds no account IDs or keys: the CLI uses your normal credentials.
   Values must not contain `#`.
@@ -831,7 +831,7 @@ For comparison, p4d and p5 are overkill:
 
 - **Throughput numbers are estimates.** Run the 15-minute benchmark (step 4.1) on g5.xlarge and
   g6.xlarge before a campaign. If the L4 does better than estimated, switch the order.
-- **CUDA driver.** `torch==2.15.0` from PyPI ships CUDA 13 libraries and needs an NVIDIA driver
+- **CUDA driver.** `torch==2.16.0` from PyPI ships CUDA 13.2 libraries and needs an NVIDIA driver
   ≥ 580. The DLAMI of 2026-11 should have it. The trainer exits at once if CUDA is unavailable,
   and the box powers off. If it fails, pin an older torch or use the DLAMI's `/opt/pytorch` venv.
 - **Pretrained weights** come from the Hugging Face Hub via timm at run time (outbound HTTPS
