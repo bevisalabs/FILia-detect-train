@@ -31,12 +31,31 @@ METHODS = {
 }
 
 
+# Tiles with fewer non-zero AC coefficients (sky, flat colour) have no real embedding capacity:
+# conseal fails on them or changes almost nothing, so the label would be meaningless. Skipped.
+MIN_NZAC = 256
+
+
+def _nzac(y: np.ndarray) -> int:
+    """Non-zero AC coefficients of a (rows, cols, 8, 8) DCT array."""
+    return int(np.count_nonzero(y)) - int(np.count_nonzero(y[..., 0, 0]))
+
+
 def _seed(*parts) -> int:
     h = hashlib.sha256(":".join(map(str, parts)).encode()).digest()
     return int.from_bytes(h[:4], "big")
 
 
-def embed(job: tuple) -> list[dict]:
+def embed(job: tuple) -> list[dict] | None:
+    """Stego rows for one cover, or None if the tile has too little texture to embed in."""
+    try:
+        return _embed(job)
+    except ValueError as e:  # conseal on degenerate tiles, e.g. "Expected non-zero AC coefficients"
+        print(f"skip {job[0]['cover_id']}: {e}", file=sys.stderr)
+        return None
+
+
+def _embed(job: tuple) -> list[dict] | None:
     cover, work, methods, ranges, seed = job
     import conseal as cl
     import jpeglib
@@ -53,6 +72,8 @@ def embed(job: tuple) -> list[dict]:
             if jpeg is None:
                 jpeg = jpeglib.read_dct(str(src))
                 y0, qt = jpeg.Y.copy(), jpeg.qt[0]
+                if _nzac(y0) < MIN_NZAC:
+                    return None
             if m == "juniward":
                 x0 = jpeglib.read_spatial(str(src), jpeglib.JCS_GRAYSCALE).spatial[..., 0]
                 y1 = cl.juniward.simulate_single_channel(x0=x0, y0=y0, qt=qt, alpha=alpha, seed=s)
@@ -99,14 +120,22 @@ def main(argv: list[str] | None = None) -> int:
     covers = list(jsonl.read(work / "covers.jsonl"))
     jobs = [(c, work, methods, ranges, args.seed) for c in covers]
     rows = []
+    skipped = 0
     with Pool(args.workers) as pool:
         for i, res in enumerate(pool.imap_unordered(embed, jobs, chunksize=8), 1):
+            if res is None:
+                skipped += 1
+                continue
             rows += res
             if i % 1000 == 0:
                 print(f"{i}/{len(jobs)} covers", file=sys.stderr)
     rows.sort(key=lambda r: (r["cover_id"], r["method"]))
     n = jsonl.write(work / "stego.jsonl", rows)
-    print(f"{n} stego images for {len(covers)} covers x {methods}", file=sys.stderr)
+    print(f"{n} stego images for {len(covers)} covers x {methods}; "
+          f"{skipped} covers skipped (fewer than {MIN_NZAC} non-zero AC coefficients)", file=sys.stderr)
+    if skipped > len(covers) // 10:
+        print("more than 10% of covers skipped: check the tiles", file=sys.stderr)
+        return 1
     return 0
 
 
