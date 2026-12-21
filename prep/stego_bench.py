@@ -26,16 +26,32 @@ from pathlib import Path
 from fdtlib import jsonl
 
 CPU_FIELDS = ("user", "nice", "system", "idle", "iowait", "irq", "softirq", "steal")
-# name: (extra env, workers as a multiple of the CPU count, chunksize)
-VARIANTS = {
-    "baseline": ({"FDT_STEGO_MALLOPT": "0"}, 1.0, 8),
-    "baseline-1thread": ({"FDT_STEGO_MALLOPT": "0", "OMP_NUM_THREADS": "1",
-                          "OPENBLAS_NUM_THREADS": "1", "MKL_NUM_THREADS": "1"}, 1.0, 8),
-    "malloc": ({}, 1.0, 8),
-    "malloc-half-workers": ({}, 0.5, 8),
-    "malloc-chunk1": ({}, 1.0, 1),
-    "malloc-1.5x-workers": ({}, 1.5, 8),
-}
+# A variant name is "baseline" (FDT_STEGO_MALLOPT=0) or "malloc" (the default tuning), then
+# optional parts joined by "-": w<x> workers = x times the CPU count (default 1), c<n> chunk size
+# (default 8), thp (glibc.malloc.hugetlb=1: transparent huge pages for the heap), 1thread
+# (OMP/OpenBLAS/MKL threads = 1). Example: malloc-w0.5-thp.
+DEFAULT_VARIANTS = "baseline,malloc,malloc-w0.75,malloc-w0.5,malloc-thp,malloc-w0.5-thp"
+
+
+def parse_variant(name: str, cpus: int) -> tuple[dict, int, int]:
+    """name -> (extra env, workers, chunksize); ValueError for an unknown part."""
+    base, *parts = name.split("-")
+    if base not in ("baseline", "malloc"):
+        raise ValueError(f"{name}: must start with baseline or malloc")
+    env = {"FDT_STEGO_MALLOPT": "0" if base == "baseline" else "1"}
+    mul, chunk = 1.0, 8
+    for part in parts:
+        if part == "thp":
+            env["GLIBC_TUNABLES"] = "glibc.malloc.hugetlb=1"
+        elif part == "1thread":
+            env.update(OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1")
+        elif part[:1] == "w":
+            mul = float(part[1:])
+        elif part[:1] == "c":
+            chunk = int(part[1:])
+        else:
+            raise ValueError(f"{name}: unknown part {part!r}")
+    return env, max(1, round(cpus * mul)), chunk
 
 
 def cpu_times() -> list[int]:
@@ -69,8 +85,7 @@ def tree_sha256(root: Path) -> str:
 
 
 def run_variant(name: str, work: Path, methods: str) -> dict:
-    env_extra, wmul, chunk = VARIANTS[name]
-    workers = max(1, round((os.cpu_count() or 1) * wmul))
+    env_extra, workers, chunk = parse_variant(name, os.cpu_count() or 1)
     shutil.rmtree(work / "stego", ignore_errors=True)
     (work / "stego.jsonl").unlink(missing_ok=True)
     cmd = [sys.executable, "-I", "-m", "prep.stego", "--work", str(work), "--methods", methods,
@@ -128,13 +143,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--work", type=Path, required=True, help="directory with covers.jsonl")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--methods", default="juniward,uerd,nsf5")
-    ap.add_argument("--variants", default=",".join(VARIANTS),
-                    help=f"comma list from: {', '.join(VARIANTS)}")
+    ap.add_argument("--variants", default=DEFAULT_VARIANTS,
+                    help="comma list of variant names (see parse_variant)")
     args = ap.parse_args(argv)
     names = [v for v in args.variants.split(",") if v]
-    unknown = set(names) - set(VARIANTS)
-    if unknown:
-        ap.error(f"unknown variants {sorted(unknown)}")
+    for v in names:
+        try:
+            parse_variant(v, 1)
+        except ValueError as e:
+            ap.error(str(e))
     args.out.mkdir(parents=True, exist_ok=True)
     meta = {"time": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "cpus": os.cpu_count(),
             "covers": sum(1 for _ in jsonl.read(args.work / "covers.jsonl")),

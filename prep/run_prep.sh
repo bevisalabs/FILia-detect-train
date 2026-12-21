@@ -26,7 +26,7 @@
 #   FDT_SHUTDOWN=1  power off at the end (used on the prep instance)
 #   FDT_STEGO_BENCH N -> benchmark only: covers from the first N items of the first manifest
 #                   (no raw backup), then prep.stego_bench runs the stego step once per variant
-#                   (FDT_STEGO_BENCH_VARIANTS, comma list; default all) and uploads bench.json/.md
+#                   (FDT_STEGO_BENCH_VARIANTS, see prep/stego_bench.py) and uploads bench.json/.md
 #                   to s3://$FDT_BUCKET/$FDT_PREFIX/logs/stego-bench-<time>/; no dataset is built
 #   FDT_SELFTEST_MINUTES  N -> do no prep work: log one line a minute for N minutes, honour a
 #                   stop request, upload nothing (access/heartbeat test of the AWS scripts)
@@ -160,7 +160,7 @@ if [[ -n "${FDT_STEGO_BENCH:-}" ]]; then
   bench_rc=0
   "${PY[@]}" prep.stego_bench --work "$WORK" --out "$ROOT/bench" \
     --methods "${FDT_METHODS:-juniward,uerd,nsf5}" \
-    --variants "${FDT_STEGO_BENCH_VARIANTS:-baseline,baseline-1thread,malloc,malloc-half-workers,malloc-chunk1,malloc-1.5x-workers}" \
+    ${FDT_STEGO_BENCH_VARIANTS:+--variants "$FDT_STEGO_BENCH_VARIANTS"} \
     || bench_rc=$?
   if [[ -n "${FDT_BUCKET:-}" ]]; then
     aws s3 cp --only-show-errors --recursive "$ROOT/bench" \

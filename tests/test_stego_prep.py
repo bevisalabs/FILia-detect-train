@@ -63,6 +63,17 @@ def test_output_identical_with_and_without_tuning(work):
     assert ref == EXPECTED, "stego output changed for the same seed"
 
 
+def test_bench_variants():
+    assert stego_bench.parse_variant("baseline", 64) == ({"FDT_STEGO_MALLOPT": "0"}, 64, 8)
+    env, w, c = stego_bench.parse_variant("malloc-w0.5-c1-thp", 64)
+    assert (w, c, env["FDT_STEGO_MALLOPT"], env["GLIBC_TUNABLES"]) == (32, 1, "1",
+                                                                      "glibc.malloc.hugetlb=1")
+    for v in stego_bench.DEFAULT_VARIANTS.split(","):
+        stego_bench.parse_variant(v, 8)
+    with pytest.raises(ValueError):
+        stego_bench.parse_variant("malloc-x", 8)
+
+
 def test_bench_helpers():
     a = [100, 0, 50, 800, 50, 0, 0, 0]
     b = [200, 0, 150, 1500, 150, 0, 0, 0]
