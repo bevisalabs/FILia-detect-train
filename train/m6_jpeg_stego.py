@@ -3,8 +3,13 @@
 Input: shards from prep/ (int16 DCT coefficients). On the GPU each batch is dequantised and
 inverse-DCT'd without rounding (one batched 8x8 matmul), augmented with the 8 flips/rotations
 that keep the JPEG grid, and fed to a timm EfficientNet-B0 (ImageNet-pretrained, 1 input
-channel). Classes: cover + one class per stego method; the detection score is
-``p_stego = 1 - p(cover)``.
+channel). Classes (``--task multiclass``, the default): cover + one class per stego method;
+``--task binary``: cover vs. stego (every method is class 1). Either way the detection score is
+``p_stego = 1 - p(cover)`` and the metrics score each method's samples against the covers.
+
+Regularisation and cost control: ``--drop-path`` (stochastic depth, timm ``drop_path_rate``),
+``--dropout``, ``--weight-decay``, and ``--early-stop-patience`` (stop when val AUC has not
+improved by ``--early-stop-min-delta`` for N epochs; the end-of-training steps run as usual).
 
 Spot-friendly:
   * a full checkpoint (model, optimiser, scheduler, scaler, position in the epoch) is written
@@ -239,12 +244,85 @@ def evaluate_dist(model, ss, tf, args, classes, amp_dtype, dd, pin=False):
     return detection_metrics(p, lab, classes)
 
 
+# --------------------------------------------------------------------------- task / early stop
+BINARY_CLASSES = ["cover", "stego"]
+
+
+def model_classes(task: str, classes: list[str]) -> list[str]:
+    """Output classes of the network: the dataset classes, or cover/stego for the binary task."""
+    return list(BINARY_CLASSES) if task == "binary" else list(classes)
+
+
+def train_targets(label: torch.Tensor, task: str) -> torch.Tensor:
+    """Loss targets from the dataset labels (0 = cover, 1.. = stego methods). Binary: every
+    method -> 1. The evaluation keeps the dataset labels (per-method AUC)."""
+    return (label > 0).long() if task == "binary" else label
+
+
+def class_weights(task: str, classes: list[str], counts: dict[str, int] | None = None) -> list[float]:
+    """Cross-entropy class weights that give cover and stego the same total weight.
+
+    multiclass: cover weighs (number of methods), every method 1 (one cover per group).
+    binary: cover weighs n_stego / n_cover from the train counts of dataset.json (3 with the
+    usual 1 cover : 3 stego groups); without counts, the number of methods.
+    """
+    n_methods = max(1, len(classes) - 1)
+    if task != "binary":
+        return [float(n_methods)] + [1.0] * n_methods
+    ratio = float(n_methods)
+    if counts:
+        n_cover = counts.get(classes[0], 0)
+        n_stego = sum(v for k, v in counts.items() if k != classes[0])
+        if n_cover > 0 and n_stego > 0:
+            ratio = n_stego / n_cover
+    return [ratio, 1.0]
+
+
+def train_counts(index: dict) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for s in index["shards"]:
+        if s.get("split") == "train":
+            for k, v in (s.get("counts") or {}).items():
+                out[k] = out.get(k, 0) + int(v)
+    return out
+
+
+def early_stop_update(state: dict, score: float, patience: int, min_delta: float) -> bool:
+    """Record one epoch's val AUC in ``state`` (``es_best``, ``es_bad_epochs``) and return
+    whether training should stop. The state lives in the checkpoint, so it survives a resume.
+
+    An epoch counts as an improvement if its score beats the best so far by more than
+    ``min_delta`` (the first valid score always does); NaN never does. Stop after ``patience``
+    epochs in a row without improvement; ``patience <= 0`` never stops.
+    """
+    best = state.get("es_best")
+    if not math.isnan(score) and (best is None or score > best + min_delta):
+        state["es_best"] = score
+        state["es_bad_epochs"] = 0
+    else:
+        state["es_bad_epochs"] = state.get("es_bad_epochs", 0) + 1
+    return patience > 0 and state["es_bad_epochs"] >= patience
+
+
+def effective_settings(args, lr_base: float, warmup_steps: int, cw: list[float]) -> dict:
+    """The training settings that matter for comparing runs (metrics.json, model_card.json)."""
+    return {"task": args.task, "model": args.model, "stem_stride": args.stem_stride,
+            "epochs": args.epochs, "lr": args.lr, "lr_effective": lr_base,
+            "lr_scale": args.lr_scale, "warmup_epochs": args.warmup_epochs,
+            "warmup_steps": warmup_steps, "weight_decay": args.weight_decay,
+            "dropout": args.dropout, "drop_path": args.drop_path,
+            "label_smoothing": args.label_smoothing, "class_weights": cw,
+            "early_stop_patience": args.early_stop_patience,
+            "early_stop_min_delta": args.early_stop_min_delta}
+
+
 # --------------------------------------------------------------------------- model
 def build_model(args, n_classes: int):
     import timm
 
     model = timm.create_model(args.model, pretrained=args.pretrained, num_classes=n_classes,
-                              in_chans=1, drop_rate=args.dropout)
+                              in_chans=1, drop_rate=args.dropout,
+                              drop_path_rate=getattr(args, "drop_path", 0.0) or 0.0)
     if args.stem_stride == 1 and hasattr(model, "conv_stem"):
         model.conv_stem.stride = (1, 1)  # ALASKA2 trick: keep high-frequency detail, ~4x FLOPs
     return model
@@ -277,6 +355,16 @@ def parse_args(argv):
     ap.add_argument("--weight-decay", type=float, default=1e-2)
     ap.add_argument("--warmup-epochs", type=float, default=1.0)
     ap.add_argument("--dropout", type=float, default=0.2)
+    ap.add_argument("--drop-path", type=float, default=0.0,
+                    help="stochastic depth (timm drop_path_rate); 0 = off")
+    ap.add_argument("--task", choices=("multiclass", "binary"), default="multiclass",
+                    help="multiclass: cover + one class per method; binary: cover vs. any stego "
+                         "(class-weighted loss, cover weight = n_stego/n_cover of train)")
+    ap.add_argument("--early-stop-patience", type=int, default=0,
+                    help="stop when val AUC has not improved by --early-stop-min-delta for N "
+                         "epochs (best.pt is kept, test/export/DONE run as usual); 0 = off")
+    ap.add_argument("--early-stop-min-delta", type=float, default=0.002,
+                    help="val AUC gain that counts as an improvement for early stopping")
     ap.add_argument("--label-smoothing", type=float, default=0.0)
     ap.add_argument("--amp", choices=("bf16", "fp16", "none"), default="bf16")
     ap.add_argument("--compile", action="store_true", help="torch.compile (adds a few min of warm-up)")
@@ -334,7 +422,8 @@ def _main(args, dd: m6d.Dist) -> int:
         (run / "INTERRUPTED").unlink(missing_ok=True)
 
     index = sh.load_index(args.data)
-    classes = index["classes"]
+    classes = index["classes"]  # dataset classes: labels, metrics
+    mclasses = model_classes(args.task, classes)  # network outputs, ONNX, model card
     if args.verify_shards:  # each rank checks its share
         t0 = time.time()
         for i, s in enumerate(index["shards"]):
@@ -374,14 +463,16 @@ def _main(args, dd: m6d.Dist) -> int:
     if amp_dtype is torch.bfloat16 and device.type == "cuda" and not torch.cuda.is_bf16_supported():
         amp_dtype = torch.float16
 
-    model = build_model(args, len(classes)).to(device).to(memory_format=torch.channels_last)
+    model = build_model(args, len(mclasses)).to(device).to(memory_format=torch.channels_last)
     opt = torch.optim.AdamW(model.parameters(), lr=lr_base, weight_decay=args.weight_decay)
     scaler = torch.amp.GradScaler(device.type, enabled=amp_dtype is torch.float16)
-    # balance cover (1 per group) against the stego classes (len(classes)-1 per group)
-    cw = torch.ones(len(classes), device=device)
-    cw[0] = len(classes) - 1
+    # balance cover (1 per group) against the stego classes / methods
+    cw_list = class_weights(args.task, classes, train_counts(index))
+    cw = torch.tensor(cw_list, dtype=torch.float32, device=device)
+    settings = effective_settings(args, lr_base, warmup, cw_list)
 
-    state = {"epoch": 0, "shards_done": 0, "step": 0, "best_auc": -1.0, "history": []}
+    state = {"epoch": 0, "shards_done": 0, "step": 0, "best_auc": -1.0, "history": [],
+             "es_best": None, "es_bad_epochs": 0, "stopped_early": None}
     ckpt = run / "last.pt"
     if dd.main and not ckpt.exists():
         s3.get("ckpt/last.pt", ckpt)
@@ -390,11 +481,14 @@ def _main(args, dd: m6d.Dist) -> int:
     dd.barrier()
     if ckpt.exists():
         c = torch.load(ckpt, map_location=device, weights_only=False)
+        cargs = c.get("args") or {}
+        if cargs.get("task", "multiclass") != args.task:
+            raise SystemExit(f"checkpoint was trained with --task {cargs.get('task', 'multiclass')}"
+                             f", not {args.task}; use a new --run-dir")
         model.load_state_dict(m6d.strip_module(c["model"]))
         opt.load_state_dict(c["opt"])
         scaler.load_state_dict(c["scaler"])
-        state = c["state"]
-        cargs = c.get("args") or {}
+        state = {"es_best": None, "es_bad_epochs": 0, "stopped_early": None, **c["state"]}
         old_g = state.get("global_batch") or cargs.get("global_batch") or cargs.get(
             "batch_size", args.batch_size)
         if old_g != gbatch:  # other world size / batch: keep the place in the LR schedule
@@ -423,7 +517,7 @@ def _main(args, dd: m6d.Dist) -> int:
         tmp = run / "last.pt.tmp"
         torch.save({"model": model.state_dict(), "opt": opt.state_dict(),
                     "scaler": scaler.state_dict(), "state": state, "args": jargs,
-                    "classes": classes, "dataset_sha256": index["content_sha256"]}, tmp)
+                    "classes": mclasses, "dataset_sha256": index["content_sha256"]}, tmp)
         tmp.replace(ckpt)
         s3.put(ckpt, "ckpt/last.pt", wait=sync)
         s3.put(run / "train_log.jsonl", "train_log.jsonl", wait=sync)
@@ -445,12 +539,18 @@ def _main(args, dd: m6d.Dist) -> int:
     last_ckpt = time.time()
     interrupted = False
     say(f"device={device} amp={amp_dtype} train={n_train} steps/epoch={steps_per_epoch} "
-        f"classes={classes}")
+        f"classes={classes} task={args.task} outputs={mclasses} class_weights={cw_list}")
+    say(f"regularisation: weight_decay={args.weight_decay:g} dropout={args.dropout:g} "
+        f"drop_path={args.drop_path:g} label_smoothing={args.label_smoothing:g} "
+        f"early_stop_patience={args.early_stop_patience} "
+        f"min_delta={args.early_stop_min_delta:g}")
     say(f"world_size={world} batch/gpu={args.batch_size} global_batch={gbatch} "
         f"lr={lr_base:g} (--lr {args.lr:g}, --lr-scale {args.lr_scale}) warmup_steps={warmup} "
         f"loader={'unpacked+mmap' if indexed else 'npz ShardStream'}")
 
-    while state["epoch"] < args.epochs and not interrupted:
+    if state.get("stopped_early"):  # resumed after the early-stop decision: just finish
+        say(f"early stop already decided at epoch {state['stopped_early']['epoch']}; finishing")
+    while state["epoch"] < args.epochs and not interrupted and not state.get("stopped_early"):
         ep = state["epoch"]
         t_ep, seen, t_log, wait = time.time(), 0, time.time(), 0.0
         if indexed:
@@ -476,6 +576,7 @@ def _main(args, dd: m6d.Dist) -> int:
             for g in opt.param_groups:
                 g["lr"] = lr_at(state["step"], total_steps, warmup, lr_base)
             x, y = tf(batch, augment=True)
+            y = train_targets(y, args.task)
             with torch.autocast(device.type, dtype=amp_dtype, enabled=amp_dtype is not None):
                 logits = fwd(x)
                 loss = F.cross_entropy(logits.float(), y, weight=cw,
@@ -521,21 +622,45 @@ def _main(args, dd: m6d.Dist) -> int:
         state["shards_done"] = 0
         if indexed:
             state["samples_done"] = 0
+        stop_early = False
         if dd.main:
+            score = val.get("auc", float("nan"))
+            stop_early = early_stop_update(state, score, args.early_stop_patience,
+                                           args.early_stop_min_delta)
             rec = {"t": time.time(), "epoch": ep, "val": val, "epoch_s": time.time() - t_ep}
+            if args.early_stop_patience > 0:
+                rec["early_stop"] = {"best": state["es_best"],
+                                     "bad_epochs": state["es_bad_epochs"],
+                                     "patience": args.early_stop_patience}
             state["history"].append(rec)
             emit(rec)
-            score = val.get("auc", float("nan"))
             improved = not math.isnan(score) and score > state["best_auc"]
             if improved or not (run / "best.pt").exists():
                 if improved:
                     state["best_auc"] = score
-                torch.save({"model": model.state_dict(), "classes": classes, "args": jargs,
+                torch.save({"model": model.state_dict(), "classes": mclasses,
+                            "dataset_classes": classes, "args": jargs,
                             "tile": index["tile"], "epoch": ep, "val": val}, run / "best.pt")
                 s3.put(run / "best.pt", "best.pt")
+        # rank 0 decides (it alone has the metrics); every rank leaves the loop together
+        stop_early = dd.any(stop_early) and state["epoch"] < args.epochs  # not after the last
+        if stop_early:
+            state["stopped_early"] = {"epoch": ep, "epochs_planned": args.epochs,
+                                      "best_auc": state["best_auc"],
+                                      "bad_epochs": state.get("es_bad_epochs"),
+                                      "patience": args.early_stop_patience,
+                                      "min_delta": args.early_stop_min_delta}
+            say(f"early stop after epoch {ep}: val AUC has not improved by "
+                f"{args.early_stop_min_delta:g} for {args.early_stop_patience} epoch(s); "
+                f"best {state['best_auc']:.4f}")
+            if dd.main:
+                emit({"t": time.time(), "early_stop": state["stopped_early"]})
+        if dd.main:
             save()
         last_ckpt = time.time()
         if args.max_steps and state["step"] >= args.max_steps:
+            break
+        if stop_early:
             break
 
     if log:
@@ -553,8 +678,13 @@ def _main(args, dd: m6d.Dist) -> int:
     test = run_eval("test", test_paths)
     if not dd.main:
         return 0
+    early = {"enabled": args.early_stop_patience > 0,
+             "stopped": bool(state.get("stopped_early")),
+             **(state.get("stopped_early") or {"epochs_run": state["epoch"]})}
     metrics = {"dataset": {k: index[k] for k in ("tile", "classes", "families", "licences",
                                                  "ship_ok", "splits", "content_sha256")},
+               "task": args.task, "model_classes": mclasses, "settings": settings,
+               "early_stop": early,
                "best_epoch": best["epoch"], "val": best["val"], "test": test,
                "history": state["history"], "args": best["args"]}
     (run / "metrics.json").write_text(json.dumps(metrics, indent=1))
@@ -563,14 +693,19 @@ def _main(args, dd: m6d.Dist) -> int:
     if not args.no_export:
         from export.onnx_export import export_onnx
 
-        card = export_onnx(model.cpu().float().eval(), classes, index["tile"], run / "model.onnx",
+        card = export_onnx(model.cpu().float().eval(), mclasses, index["tile"],
+                           run / "model.onnx",
                            extra={"metrics": {"val": best["val"], "test": test},
-                                  "dataset": metrics["dataset"], "model": args.model})
+                                  "dataset": metrics["dataset"], "model": args.model,
+                                  "task": args.task, "training": settings,
+                                  "early_stop": early, "best_epoch": best["epoch"]})
         (run / "model_card.json").write_text(json.dumps(card, indent=1))
         s3.put(run / "model.onnx", "model.onnx")
         s3.put(run / "model_card.json", "model_card.json")
     s3.flush()
-    (run / "DONE.json").write_text(json.dumps({"finished": time.time(), "test": test}))
+    (run / "DONE.json").write_text(json.dumps({"finished": time.time(), "test": test,
+                                               "best_epoch": best["epoch"],
+                                               "early_stop": early}))
     s3.put(run / "DONE.json", "DONE.json", wait=True)
     return 0
 

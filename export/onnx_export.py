@@ -4,7 +4,9 @@ ONNX interface (what FILia's safe-Rust JPEG coefficient reader has to produce):
 
     input  "coef"    float32 [N, H/8, W/8, 8, 8]   dequantised luminance DCT coefficients
                                                   (quantised coefficient * quant table entry)
-    output "probs"   float32 [N, C]                softmax over dataset classes (cover first)
+    output "probs"   float32 [N, C]                softmax over the model classes (cover first):
+                                                  the dataset classes, or [cover, stego] for a
+                                                  model trained with --task binary
     output "p_stego" float32 [N]                   1 - probs[:, 0]
 
 The IDCT is plain MatMul/Transpose/Reshape so tract runs it; FILia never has to reimplement

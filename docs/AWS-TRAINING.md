@@ -491,6 +491,57 @@ aws/cleanup.sh                     # must report "no fdt instances running"
 - Expected: A10G ≈ 700 img/s (KF5). If the T4 run fails at once with a CUDA error, the PyPI
   torch build has no kernels for the T4 (sm_75, *unverified*); drop g4dn from `cheap`.
 
+## Trainer options against overfitting (early stop, drop path, binary task)
+
+Status: 2026-12-21. Tested locally on CPU (single process and 2-process gloo DDP); not yet used
+on AWS.
+
+Why: run `m6-stem1-e25` (EfficientNet-B0, `--stem-stride 1`, lr 1e-3 cosine, 1 warm-up epoch,
+AdamW weight decay 1e-2, dropout 0.2, D4 augmentation) overfitted. Val AUC over epochs 1–8:
+0.636, **0.701**, 0.681, 0.673, 0.649, 0.651, 0.606, 0.616, while the train loss fell from ≈ 0.66
+to ≈ 0.44. Every epoch after the second was paid for without a better model.
+
+| Flag | Default | Effect |
+|---|---|---|
+| `--early-stop-patience N` | `0` (off) | Stop when val AUC has not improved by `--early-stop-min-delta` for `N` epochs in a row. `best.pt` (best val AUC) is kept and the normal end runs: test metrics on `best.pt`, ONNX export, `metrics.json`, `DONE.json`, uploads. |
+| `--early-stop-min-delta D` | `0.002` | Val AUC gain that counts as an improvement for the patience counter (`best.pt` still follows any gain). |
+| `--drop-path P` | `0.0` (off) | Stochastic depth: timm `drop_path_rate`, rising linearly over the blocks up to `P`. |
+| `--task binary\|multiclass` | `multiclass` | `binary`: cover vs. any stego (every method is class 1). |
+| `--weight-decay`, `--dropout` | `1e-2`, `0.2` | Unchanged; candidates below. |
+
+- **Early stop and Spot.** The patience counter and its reference value are stored in the
+  checkpoint (`state.es_best`, `state.es_bad_epochs`), so a Spot relaunch continues the count. If
+  the instance dies after the decision but before `DONE.json`, the relaunch does not train
+  further; it only runs the end steps. Under DDP rank 0 decides (it has the gathered val
+  metrics) and all ranks leave together. With the run above, patience 3 would have stopped after
+  epoch 5 (saving 20 of 25 epochs, ≈ 2.5 h on g7e.2xlarge) and shipped the epoch-2 model.
+- **Binary task, class balance.** The data has 1 cover : 3 stego. The loss is a **weighted
+  cross-entropy** (no resampling, so the sample order and resume logic stay as they are): cover
+  weight = n_stego / n_cover of the train split from `dataset.json` (3.0 for v1), stego 1.0, so
+  both classes carry the same total weight. Multiclass keeps its weights (cover = number of
+  methods, each method 1). The evaluation is unchanged: overall AUC, recall at FPR, P_E, and the
+  per-method AUC (each method's samples scored against the covers). The ONNX model has
+  `probs` `[N, 2]` (`cover`, `stego`) and `p_stego = 1 - probs[:, 0]`, as the model card's
+  `classes` and `outputs` state. A checkpoint refuses to resume with the other `--task`.
+- **Recorded settings.** `metrics.json` and `model_card.json` carry `task`, `training`/`settings`
+  (task, lr, effective lr, lr scaling, warm-up epochs and steps, weight decay, dropout, drop
+  path, label smoothing, class weights, patience, min delta) and `early_stop` (`stopped`, the
+  epoch, planned epochs, best AUC). `DONE.json` has `early_stop` and `best_epoch`. Each epoch line
+  in `train_log.jsonl` shows the patience counter when early stopping is on.
+
+**Recommended candidates for dataset v2** *(not yet measured)*:
+
+```bash
+FDT_TRAIN_ARGS="--epochs 25 --stem-stride 1 --lr 1e-3 --early-stop-patience 3 \
+  --drop-path 0.1 --weight-decay 0.05 --dropout 0.3" aws/launch_train.sh
+```
+
+Always set `--early-stop-patience 3` on paid runs (the cosine schedule still runs over all
+`--epochs`, so a late improvement can still happen within the patience window). Compare
+`--task binary` against multiclass on the same dataset before switching: FILia uses only
+`p_stego`, so binary is the simpler target, but the per-method classes can act as extra
+supervision.
+
 ## Multi-GPU training (p5en.48xlarge)
 
 Status: 2026-12-18. Code tested locally (CPU, gloo, 2 processes); **not yet run on a
