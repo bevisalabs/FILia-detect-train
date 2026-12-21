@@ -90,6 +90,13 @@ class Dist:
     def sum(self, x: float) -> float:
         return self._reduce(x, dist.ReduceOp.SUM)
 
+    def mean_(self, t: torch.Tensor) -> torch.Tensor:
+        """In-place average of a tensor (on this rank's device) over the ranks."""
+        if self.enabled:
+            dist.all_reduce(t, op=dist.ReduceOp.SUM)
+            t /= self.world
+        return t
+
     def gather_cat(self, arr: np.ndarray) -> np.ndarray:
         """Concatenate an array from every rank, in rank order (all ranks get the result)."""
         if not self.enabled:
@@ -206,6 +213,52 @@ def _spread_siblings(perm: np.ndarray, gid: np.ndarray, batch: int, offset: int,
             break
 
 
+def sibling_stats(cover_ids) -> tuple[int, int, int]:
+    """One batch: (most versions of one cover, sibling pairs, samples that share their cover with
+    another sample of the batch)."""
+    _, c = np.unique(np.asarray(cover_ids), return_counts=True)
+    if not len(c):
+        return 0, 0, 0
+    return int(c.max()), int((c * (c - 1) // 2).sum()), int(c[c > 1].sum())
+
+
+def group_ids(ss: ShardSet) -> tuple[np.ndarray, np.ndarray]:
+    """Integer cover-group id of every sample (flat, shard by shard) and each shard's offset into
+    that array. Cover groups never span shards. Cached on the ShardSet."""
+    if getattr(ss, "_gids", None) is None:
+        parts, off = [], 0
+        for d in ss.data:
+            _, inv = np.unique(np.asarray(d["cover_id"]), return_inverse=True)
+            inv = inv.ravel().astype(np.int64)
+            parts.append(inv + off)
+            off += int(inv.max()) + 1 if len(inv) else 0
+        base = np.concatenate([[0], np.cumsum(ss.sizes)[:-1]]).astype(np.int64)
+        ss._gids = (np.concatenate(parts) if parts else np.zeros(0, np.int64), base)
+    return ss._gids
+
+
+def batch_siblings(ss: ShardSet, seq, batch: int) -> np.ndarray:
+    """Sibling statistics of every complete global batch of a training sequence
+    (:func:`train_sequence`): array ``(n_batches, 3)`` with the columns of :func:`sibling_stats`.
+    Vectorised; a fraction of a second for an epoch of v2-256."""
+    sids, rows, _ = seq
+    nb = len(sids) // batch if batch > 0 else 0
+    out = np.zeros((nb, 3), np.int64)
+    if nb == 0:
+        return out
+    gflat, base = group_ids(ss)
+    n = nb * batch
+    g = gflat[base[sids[:n]] + rows[:n]]
+    span = int(gflat.max()) + 1
+    key = (np.arange(n, dtype=np.int64) // batch) * span + g
+    uniq, cnt = np.unique(key, return_counts=True)
+    b = uniq // span
+    np.maximum.at(out[:, 0], b, cnt)
+    np.add.at(out[:, 1], b, cnt * (cnt - 1) // 2)
+    np.add.at(out[:, 2], b, np.where(cnt > 1, cnt, 0))
+    return out
+
+
 def train_sequence(ss: ShardSet, seed: int, epoch: int, shuffle_shards: int = SHUFFLE_SHARDS,
                    batch: int = 0):
     """(shard index, row, shards of the order before this sample's window) for every sample, in
@@ -271,13 +324,15 @@ def eval_batches(ss: ShardSet, batch_size: int, world: int, rank: int):
 
 
 def gather_batch(ss: ShardSet, sids: np.ndarray, rows: np.ndarray, pin: bool) -> dict:
-    """Copy the samples into (optionally pinned) CPU tensors: y int16, qt float32, label int64."""
+    """Copy the samples into (optionally pinned) CPU tensors: y int16, qt float32, label int64,
+    payload float32 (bpnzAC, 0 for covers)."""
     n = len(sids)
     y0 = ss.data[int(sids[0])]["y"]
     y = torch.empty((n, *y0.shape[1:]), dtype=torch.int16, pin_memory=pin)
     qt = torch.empty((n, 8, 8), dtype=torch.float32, pin_memory=pin)
     label = torch.empty((n,), dtype=torch.int64, pin_memory=pin)
-    yn, qn, ln = y.numpy(), qt.numpy(), label.numpy()
+    payload = torch.empty((n,), dtype=torch.float32, pin_memory=pin)
+    yn, qn, ln, pn = y.numpy(), qt.numpy(), label.numpy(), payload.numpy()
     cut = [0, *(np.flatnonzero(np.diff(sids)) + 1).tolist(), n]
     for a, b in itertools.pairwise(cut):
         d, r = ss.data[int(sids[a])], rows[a:b]
@@ -287,7 +342,8 @@ def gather_batch(ss: ShardSet, sids: np.ndarray, rows: np.ndarray, pin: bool) ->
             np.take(d["y"], r, axis=0, out=yn[a:b])
         qn[a:b] = d["qt"][r]
         ln[a:b] = d["label"][r]
-    return {"y": y, "qt": qt, "label": label}
+        pn[a:b] = d["payload"][r]
+    return {"y": y, "qt": qt, "label": label, "payload": payload}
 
 
 class IndexedStream:
