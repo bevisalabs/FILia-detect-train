@@ -146,6 +146,7 @@ def _embed(job: tuple) -> list[dict] | None:
         rows.append({
             "cover_id": cover["cover_id"], "method": m, "payload": round(alpha, 4),
             "path": str(dest.relative_to(work)), "split": cover["split"], "qf": cover["qf"],
+            "qf1": cover.get("qf1"),
         })
     return rows
 

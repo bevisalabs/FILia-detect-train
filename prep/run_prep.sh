@@ -9,7 +9,10 @@
 #   FDT_DATASET     dataset version name             (default: dev-<tile>)
 #   FDT_TILE        256 | 512                        (default: 256)
 #   FDT_TILES_PER_IMAGE                              (default: 1)
-#   FDT_QFS         JPEG qualities                   (default: 75,90,95)
+#   FDT_QFS         final JPEG qualities, list and/or range, e.g. 60-98 (default: 75,90,95)
+#   FDT_DOUBLE_SHARE  share of covers double-compressed QF1 -> pixels -> QF2 (default: 0)
+#   FDT_QF1S        first-compression qualities for those (default: FDT_QFS)
+#   FDT_MAX_TILE_OVERLAP  max shared area of two tiles of one photo, fraction (default: 0.25)
 #   FDT_METHODS     stego methods                    (default: juniward,uerd,nsf5)
 #   FDT_EVAL_ONLY_FAMILIES  families forced into test only (e.g. alaska2,bossbase)
 #   FDT_ROOT        working root                     (default: ./fdt-data)
@@ -153,6 +156,8 @@ check_stop "2/5"
 log "2/5 cover tiles"
 "${PY[@]}" prep.covers --raw "$RAW" --out "$WORK" --tile "$TILE" \
   --tiles-per-image "${FDT_TILES_PER_IMAGE:-1}" --qfs "${FDT_QFS:-75,90,95}" \
+  --double-share "${FDT_DOUBLE_SHARE:-0}" --qf1s "${FDT_QF1S:-}" \
+  --max-tile-overlap "${FDT_MAX_TILE_OVERLAP:-0.25}" \
   --eval-only-families "${FDT_EVAL_ONLY_FAMILIES:-}"
 
 if [[ -n "${FDT_STEGO_BENCH:-}" ]]; then

@@ -65,7 +65,7 @@ smaller GPU brings that down by roughly 5×.
 | `data/covers-openimages-starter.toml` | – | 64 pinned Open Images CC BY 2.0 covers (url, sha256, licence, attribution) |
 | `prep/openimages_manifest.py` | prep | builds bigger pinned manifests from the Open Images metadata CSV |
 | `prep/fetch.py` | prep | downloads per manifest (https, s3, file), verifies SHA-256, untrusted dir |
-| `prep/covers.py` | prep | luminance tiles 256²/512², random QF, split by source hash |
+| `prep/covers.py` | prep | luminance tiles 256²/512² (several distinct per photo), random QF from a list or range, optional double compression, split by source hash |
 | `prep/stego.py` | prep | conseal J-UNIWARD / UERD / nsF5, random payload per image, all cores |
 | `prep/shards.py` | prep | compressed int16 DCT shards + `dataset.json` with hashes |
 | `prep/synth.py` | prep | synthetic images for smoke tests |
@@ -215,6 +215,47 @@ J-UNIWARD + UERD + nsF5 per cover, every variant byte-identical (same SHA-256 ov
   Variant names are documented in `prep/stego_bench.py` (`baseline`/`malloc`, `w<x>` workers as a
   multiple of the CPUs, `c<n>` chunk size, `thp`, `1thread`). Huge pages for the heap (`thp`),
   one BLAS thread and chunk size 1 made no difference.
+
+#### Dataset versions: v1-256 and v2-256
+
+| | **v1-256** (2026-12-18) | **v2-256** (2026-12-21) |
+|---|---|---|
+| Source photos | 100k Open Images train (`data/covers-openimages-train-100000.toml`) | the same 100k photos (originals restored from `raw/openimages/` in the bucket) |
+| Tiles per photo | 1 | **4** distinct 256² crops (`FDT_TILES_PER_IMAGE=4`), pairwise overlap ≤ 25 % of a tile (`FDT_MAX_TILE_OVERLAP`), each with its own stego versions |
+| Downscale before cropping | short side to 256–512 px | short side to 512–1024 px (room for 2 × 2 tiles; k = 1 keeps the v1 range) |
+| Final JPEG quality | 75, 90 or 95 | **60–98** (`FDT_QFS=60-98`, every integer) |
+| Compression history | single | **50 % double-compressed** (`FDT_DOUBLE_SHARE=0.5`): QF1 from 60–98, decode to pixels, re-encode at QF2 ≠ QF1; aligned on the 8×8 grid |
+| Stego | J-UNIWARD, UERD, nsF5 on the final JPEG; payload 0.1–0.5 / 0.1–0.5 / 0.05–0.3 bpnzAC | unchanged |
+| Covers | ≈ 100k | ≈ 400k (≈ 1.6M samples with stego) |
+
+Why: M6 overfitted v1. In run `m6-stem1-e25` the val AUC peaked at 0.701 after epoch 2 and fell
+to 0.61 by epoch 7 while the train loss kept falling, although the input pipeline already
+decompresses to pixels, applies D4 flips/rotations, keeps covers next to their stego and uses
+dropout 0.2 and weight decay 0.01. The data had too little variety. Four crops per photo give 4×
+the covers at no download cost. Real JPEGs come from many quality settings and are often re-saved
+(editor, messenger, social platform), which leaves double-quantisation traces that a detector
+trained only on single-compressed covers at three qualities never sees (FILia's JPEG
+steganography research report: realistic covers need double compression and a wide quality
+range). The payload ranges stay: bpnzAC already scales with the number of non-zero coefficients,
+so the relative difficulty stays comparable across qualities.
+
+Splits stay per source photo (hash of its SHA-256): all four tiles of one photo are in the same
+split, so no photo leaks between train, val and test. Every random choice (crop, scale, QF,
+single/double, QF1) is derived from the seed and the photo's hash, so a re-run gives identical
+files. The QF1/QF2 of each cover are in the work dir's `covers.jsonl`, in `covers.jsonl.gz` next
+to `dataset.json` (per cover: `qf`, `qf1`, `double`, `split`, `source_id`, for subgroup
+evaluation; not a shard field, the shard format is unchanged), and summarised in
+`dataset.json → covers` (QF histograms single/double, QF1 histogram, QF1 < / > QF2, skipped
+covers) and `dataset.json → class_counts`.
+
+```bash
+FDT_DATASET=v2-256 FDT_TILE=256 FDT_TILES_PER_IMAGE=4 FDT_QFS=60-98 FDT_DOUBLE_SHARE=0.5 \
+FDT_MANIFESTS=data/covers-openimages-train-100000.toml FDT_PREP_MARKET=spot FDT_ONDEMAND_FALLBACK=0 \
+FDT_PREP_MAX_HOURS=6 aws/launch_prep.sh
+```
+
+Stego is ≈ 4× v1's 45 min on c7a.16xlarge. Training on v2 takes ≈ 4× longer per epoch than on
+v1 for the same number of epochs; fewer epochs should be needed.
 
 ### 4. Train (GPU)
 
