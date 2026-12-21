@@ -385,11 +385,31 @@ def parse_args(argv):
                     help="processes per rank for unpacking (0 = CPUs / world size)")
     ap.add_argument("--sync-every", type=int, default=10,
                     help="multi-GPU: steps between the ranks' stop-file agreement")
-    return ap.parse_args(argv)
+    g = ap.add_argument_group("diagnostic (train/m6_diag.py): score checkpoints, no training")
+    g.add_argument("--eval-only", action="store_true",
+                   help="score --eval-ckpt with BN in eval vs. train mode, grouped vs. shuffled "
+                        "batches (no augmentation, --batch-size), write diag-bn.json/.md, exit")
+    g.add_argument("--eval-ckpt", default="",
+                   help="comma-separated checkpoints: local paths or s3:// URIs")
+    g.add_argument("--eval-split", default="train,val", help="comma-separated splits")
+    g.add_argument("--eval-samples", type=int, default=20000, help="samples per split")
+    g.add_argument("--eval-groups-per-shard", type=int, default=32,
+                   help="cover groups taken from each shard of the subset")
+    g.add_argument("--eval-out", default="", help="s3:// prefix or directory for the results")
+    args = ap.parse_args(argv)
+    if args.eval_only and not args.eval_ckpt:
+        ap.error("--eval-only needs --eval-ckpt")
+    return args
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    if args.eval_only:
+        if int(os.environ.get("WORLD_SIZE", "1")) > 1:
+            raise SystemExit("--eval-only runs in a single process (FDT_NPROC=1)")
+        from train import m6_diag
+
+        return m6_diag.run(args)
     dd = m6d.Dist()
     try:
         return _main(args, dd)
