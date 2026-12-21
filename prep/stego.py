@@ -7,12 +7,20 @@ drawn from the method's range (bits per non-zero AC coefficient, bpnzAC) and a s
 Methods (conseal 2026.11): juniward, uerd, nsf5. More can be added in ``METHODS``.
 This is the step that wants 32-64 vCPUs; see docs/AWS-TRAINING.md.
 
+Speed: conseal's payload search allocates and frees ~1.5 MB numpy temporaries some 300 times per
+cover. With glibc's default heap settings each one is a fresh mmap that the kernel must fault in
+and zero, so ~40 % of the time went to page faults and 64 processes contended in the kernel.
+``tune_malloc`` keeps those blocks in the heap (FDT_STEGO_MALLOPT=0 turns it off, for benchmarks);
+the output is byte-identical either way.
+
     uv run --group prep python -I -m prep.stego --work /data/work --methods juniward,uerd,nsf5
 """
 
 from __future__ import annotations
 
 import argparse
+import ctypes
+import ctypes.util
 import hashlib
 import os
 import sys
@@ -34,6 +42,30 @@ METHODS = {
 # Tiles with fewer non-zero AC coefficients (sky, flat colour) have no real embedding capacity:
 # conseal fails on them or changes almost nothing, so the label would be meaningless. Skipped.
 MIN_NZAC = 256
+
+
+# glibc mallopt() parameters (malloc.h)
+_M_TRIM_THRESHOLD, _M_TOP_PAD, _M_MMAP_THRESHOLD = -1, -2, -3
+
+
+def tune_malloc() -> bool:
+    """Serve conseal's large temporaries from the heap instead of fresh mmaps (see above).
+
+    Returns True if applied. A no-op off glibc or with FDT_STEGO_MALLOPT=0.
+    """
+    if os.environ.get("FDT_STEGO_MALLOPT", "1") == "0":
+        return False
+    try:
+        libc = ctypes.CDLL(ctypes.util.find_library("c") or "libc.so.6")
+        mallopt = libc.mallopt
+    except (OSError, AttributeError):
+        return False
+    mallopt.argtypes, mallopt.restype = (ctypes.c_int, ctypes.c_int), ctypes.c_int
+    # 32 MiB is glibc's maximum mmap threshold (a fixed value also stops it from adapting);
+    # the heap then keeps up to 1 GiB of freed memory per process instead of returning it.
+    return all(mallopt(k, v) == 1 for k, v in ((_M_MMAP_THRESHOLD, 32 << 20),
+                                               (_M_TRIM_THRESHOLD, 1 << 30),
+                                               (_M_TOP_PAD, 64 << 20)))
 
 
 def _nzac(y: np.ndarray) -> int:
@@ -104,6 +136,7 @@ def main(argv: list[str] | None = None) -> int:
                     help="override range, e.g. juniward=0.2:0.4 (repeatable)")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--workers", type=int, default=os.cpu_count())
+    ap.add_argument("--chunksize", type=int, default=8, help="covers per task sent to a worker")
     args = ap.parse_args(argv)
 
     work = args.work.resolve()
@@ -121,8 +154,11 @@ def main(argv: list[str] | None = None) -> int:
     jobs = [(c, work, methods, ranges, args.seed) for c in covers]
     rows = []
     skipped = 0
-    with Pool(args.workers) as pool:
-        for i, res in enumerate(pool.imap_unordered(embed, jobs, chunksize=8), 1):
+    tuned = tune_malloc()  # inherited by forked workers; the initializer covers spawn/forkserver
+    print(f"stego: {len(jobs)} covers, {args.workers} workers, chunksize {args.chunksize}, "
+          f"malloc tuning {'on' if tuned else 'off'}", file=sys.stderr)
+    with Pool(args.workers, initializer=tune_malloc) as pool:
+        for i, res in enumerate(pool.imap_unordered(embed, jobs, chunksize=args.chunksize), 1):
             if res is None:
                 skipped += 1
                 continue

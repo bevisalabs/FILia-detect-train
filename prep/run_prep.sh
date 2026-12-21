@@ -24,6 +24,10 @@
 #   FDT_BUCKET / FDT_PREFIX  if FDT_BUCKET is set, upload the dataset to
 #                   s3://$FDT_BUCKET/$FDT_PREFIX/datasets/$FDT_DATASET/
 #   FDT_SHUTDOWN=1  power off at the end (used on the prep instance)
+#   FDT_STEGO_BENCH N -> benchmark only: covers from the first N items of the first manifest
+#                   (no raw backup), then prep.stego_bench runs the stego step once per variant
+#                   (FDT_STEGO_BENCH_VARIANTS, comma list; default all) and uploads bench.json/.md
+#                   to s3://$FDT_BUCKET/$FDT_PREFIX/logs/stego-bench-<time>/; no dataset is built
 #   FDT_SELFTEST_MINUTES  N -> do no prep work: log one line a minute for N minutes, honour a
 #                   stop request, upload nothing (access/heartbeat test of the AWS scripts)
 #
@@ -88,6 +92,19 @@ if [[ -n "${FDT_SELFTEST_MINUTES:-}" ]]; then
   exit 0
 fi
 
+if [[ -n "${FDT_STEGO_BENCH:-}" ]]; then
+  [[ "$FDT_STEGO_BENCH" =~ ^[0-9]+$ ]] || { log "FDT_STEGO_BENCH must be a number"; exit 2; }
+  if [[ -z "${FDT_SYNTHETIC:-}" ]]; then
+    bench_manifest="$ROOT/bench-${FDT_STEGO_BENCH}.toml"
+    # header + the first N [[item]] tables of the first manifest
+    awk -v n="$FDT_STEGO_BENCH" '/^\[\[item\]\]/ { if (++k > n) exit } { print }' \
+      "${MANIFESTS[0]}" > "$bench_manifest"
+    MANIFESTS=("$bench_manifest")
+  fi
+  export FDT_RAW_BACKUP=0 FDT_OI_TRAIN_N=""
+  log "stego benchmark on ${FDT_STEGO_BENCH} covers"
+fi
+
 if [[ -n "${FDT_OI_TRAIN_N:-}" && -z "${FDT_SYNTHETIC:-}" ]]; then
   [[ "$FDT_OI_TRAIN_N" =~ ^[0-9]+$ ]] || { log "FDT_OI_TRAIN_N must be a number"; exit 2; }
   oi_subset="${FDT_OI_SUBSET:-train}"
@@ -136,6 +153,22 @@ log "2/5 cover tiles"
 "${PY[@]}" prep.covers --raw "$RAW" --out "$WORK" --tile "$TILE" \
   --tiles-per-image "${FDT_TILES_PER_IMAGE:-1}" --qfs "${FDT_QFS:-75,90,95}" \
   --eval-only-families "${FDT_EVAL_ONLY_FAMILIES:-}"
+
+if [[ -n "${FDT_STEGO_BENCH:-}" ]]; then
+  check_stop "3/5"
+  log "3/5 stego benchmark"
+  bench_rc=0
+  "${PY[@]}" prep.stego_bench --work "$WORK" --out "$ROOT/bench" \
+    --methods "${FDT_METHODS:-juniward,uerd,nsf5}" \
+    --variants "${FDT_STEGO_BENCH_VARIANTS:-baseline,baseline-1thread,malloc,malloc-half-workers,malloc-chunk1,malloc-1.5x-workers}" \
+    || bench_rc=$?
+  if [[ -n "${FDT_BUCKET:-}" ]]; then
+    aws s3 cp --only-show-errors --recursive "$ROOT/bench" \
+      "s3://${FDT_BUCKET}/${FDT_PREFIX:-filia-detect}/logs/stego-bench-$(date -u +%Y%m%dT%H%M%SZ)/"
+  fi
+  log "stego benchmark done (rc ${bench_rc})"
+  exit "$bench_rc"
+fi
 
 check_stop "3/5"
 log "3/5 stego embedding (CPU heavy)"

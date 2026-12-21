@@ -258,3 +258,16 @@ def test_console_host_keys_parsing(sh_env, tmp_path):
     assert r.stdout.split("\n")[:2] == ["ecdsa-sha2-nistp256 AAAAE2VjZHNh=",
                                         "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJBS"]
     assert "outside" not in r.stdout
+
+
+def test_heartbeat_cpu_split_and_proc_states(tmp_path):
+    split = agent.cpu_split([0] * 8, [60, 0, 30, 0, 0, 0, 0, 10])
+    assert split == {"user": 60.0, "nice": 0.0, "system": 30.0, "idle": 0.0, "iowait": 0.0,
+                     "irq": 0.0, "softirq": 0.0, "steal": 10.0}
+    assert agent.cpu_split([5] * 8, [5] * 8) == {}
+    for pid, st in (("1", "S"), ("22", "R"), ("23", "D"), ("24", "R")):
+        (tmp_path / pid).mkdir()
+        (tmp_path / pid / "stat").write_text(f"{pid} (python3 -m x) {st} 1 2 3\n")
+    (tmp_path / "self").mkdir()
+    assert agent.proc_states(tmp_path) == {"S": 1, "R": 2, "D": 1}
+    assert "cpu_pct" in (agent.system() | agent.system())  # second sample has a delta

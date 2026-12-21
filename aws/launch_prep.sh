@@ -6,6 +6,8 @@
 #   FDT_DRY_RUN=1 aws/launch_prep.sh         # print what would launch, call no AWS API
 #   FDT_SELFTEST_MINUTES=20 FDT_DATASET=access-test-1 FDT_PREP_INSTANCE_TYPES=c7i.xlarge \
 #     FDT_PREP_ROOT_GB=20 FDT_PREP_MAX_HOURS=1 aws/launch_prep.sh   # access test, see docs/AWS-TRAINING.md
+#   FDT_STEGO_BENCH=4000 FDT_DATASET=stego-bench-1 FDT_MANIFESTS=data/covers-openimages-train-100000.toml \
+#     FDT_PREP_ROOT_GB=40 FDT_PREP_MAX_HOURS=1 aws/launch_prep.sh   # stego speed benchmark
 #
 # The instance downloads the covers listed in $FDT_MANIFESTS (hash-verified), builds tiles,
 # embeds stego with conseal on all cores, writes shards, uploads them to
@@ -22,6 +24,7 @@ if [[ "${FDT_DRY_RUN:-0}" == 1 ]]; then
   log "dry run: region ${AWS_REGION}, run ${FDT_RUN_ID}, dataset ${FDT_DATASET}, tile ${FDT_TILE:-256}, methods ${FDT_METHODS:-}"
   log "types: ${FDT_PREP_INSTANCE_TYPES}; market ${FDT_PREP_MARKET:-spot}; max ${FDT_PREP_MAX_HOURS:-8} h (+ up to ${FDT_EXTEND_CAP_HOURS:-6} h via aws/control.sh extend); root ${FDT_PREP_ROOT_GB:-300} GB"
   if [[ -n "${FDT_SELFTEST_MINUTES:-}" ]]; then log "job: self-test, idles ${FDT_SELFTEST_MINUTES} min, uploads no dataset"
+  elif [[ -n "${FDT_STEGO_BENCH:-}" ]]; then log "job: stego benchmark on ${FDT_STEGO_BENCH} covers, uploads no dataset"
   elif [[ -n "${FDT_SYNTHETIC:-}" ]]; then log "job: ${FDT_SYNTHETIC} synthetic covers"
   elif [[ -n "${FDT_OI_TRAIN_N:-}" ]]; then log "job: Open Images train manifest of ${FDT_OI_TRAIN_N} covers"
   else log "job: manifests '${FDT_MANIFESTS}'"; fi
@@ -47,4 +50,4 @@ launch_and_watch prep "$FDT_PREP_AMI_SSM" "${FDT_PREP_ROOT_GB:-300}" "${FDT_PREP
   "$AWS_DIR/bootstrap-prep.sh" "${S3_BASE}/datasets/${FDT_DATASET}/dataset.json" \
   "$FDT_PREP_INSTANCE_TYPES" "${FDT_PREP_MARKET:-spot}" \
   FDT_BUCKET FDT_PREFIX FDT_DATASET FDT_RUN_ID FDT_CODE_URI FDT_UV_VERSION FDT_MANIFESTS FDT_OI_TRAIN_N \
-  FDT_SYNTHETIC FDT_SELFTEST_MINUTES FDT_TILE FDT_TILES_PER_IMAGE FDT_METHODS FDT_EVAL_ONLY_FAMILIES AWS_REGION AWS_DEFAULT_REGION
+  FDT_SYNTHETIC FDT_SELFTEST_MINUTES FDT_STEGO_BENCH FDT_STEGO_BENCH_VARIANTS FDT_TILE FDT_TILES_PER_IMAGE FDT_METHODS FDT_EVAL_ONLY_FAMILIES AWS_REGION AWS_DEFAULT_REGION

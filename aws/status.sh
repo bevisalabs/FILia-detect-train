@@ -133,6 +133,10 @@ if hb:
                      for d in hb.get("disk", []))
     print(f"  system     load {hb.get('load')} on {hb.get('cpus')} CPUs, mem "
           f"{hb.get('mem_used_pct', '-')}%, disk {disk}")
+    cp, pr = hb.get("cpu_pct") or {}, hb.get("procs") or {}
+    if cp or pr:
+        print("  cpu        " + ", ".join(f"{k} {cp[k]:g}%" for k in ("user", "system", "iowait",
+              "steal", "idle") if k in cp) + f"; procs R {pr.get('R', 0)}, D {pr.get('D', 0)}")
     gpus = hb.get("gpu") or []
     if hb.get("world_size") or len(gpus) > 1:
         sm = hb.get("gpu_summary") or {}
