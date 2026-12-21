@@ -651,6 +651,29 @@ Always set `--early-stop-patience 3` on paid runs (the cosine schedule still run
 `p_stego`, so binary is the simpler target, but the per-method classes can act as extra
 supervision.
 
+### Diagnostic: BatchNorm and batch siblings (`--eval-only`)
+
+Training batches keep each cover next to its stego versions (same tile). BatchNorm normalises
+with batch statistics in train mode, so a sample can "see" its siblings; in eval mode (running
+statistics) that shortcut is gone. `--eval-only` (train/m6_diag.py) checks this on trained
+checkpoints without training: it scores one fixed subset per split (whole cover groups, the same
+samples in every mode, `--batch-size`, no augmentation) under **a** eval mode / grouped batches,
+**b** BN batch statistics / grouped, **c** BN batch statistics / individually shuffled, **d** eval
+mode / shuffled (= a). Only the BN layers switch; dropout and drop path stay off, weights and
+running statistics do not change. Output: `diag-bn.json` and `diag-bn.md` (AUC overall and per
+method, class-weighted loss, accuracy).
+
+```bash
+B=s3://$FDT_BUCKET/filia-detect/runs/m6-v2-stem1-r1
+FDT_RUN_ID=diag-bn-v2 FDT_DATASET=v2-256 FDT_SKIP_BENCH=1 FDT_TRAIN_MAX_HOURS=1 \
+  FDT_EXTEND_CAP_HOURS=0 FDT_TRAIN_INSTANCE_TYPES=g7.4xlarge \
+  FDT_TRAIN_ARGS="--eval-only --eval-ckpt $B/best.pt,$B/ckpt/last.pt --eval-split train,val \
+  --eval-samples 20000 --batch-size 64 --eval-out $B/diag" aws/launch_train.sh
+```
+
+Reading: b far above a and c on **train**, growing with the epochs → the network relies on its
+batch siblings; a high on train but low on val → ordinary overfitting.
+
 ## Multi-GPU training (p5en.48xlarge)
 
 Status: 2026-12-18. Code tested locally (CPU, gloo, 2 processes); **not yet run on a
