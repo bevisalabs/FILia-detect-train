@@ -653,7 +653,8 @@ supervision.
 
 ### Diagnostic: BatchNorm and batch siblings (`--eval-only`)
 
-Training batches keep each cover next to its stego versions (same tile). BatchNorm normalises
+Until 2026-12-21 training batches kept each cover next to its stego versions (same tile); fixed
+since, see "Fixed by" below. BatchNorm normalises
 with batch statistics in train mode, so a sample can "see" its siblings; in eval mode (running
 statistics) that shortcut is gone. `--eval-only` (train/m6_diag.py) checks this on trained
 checkpoints without training: it scores one fixed subset per split (whole cover groups, the same
@@ -690,8 +691,36 @@ with batch statistics (b) score high, on unseen val data as well as train, and t
 epoch 1 to 3 (+0.19 → +0.41); the falling training loss is that shortcut (b's loss 0.34 ≈ the
 logged train loss). In eval mode train and val are equally poor (0.58), so it is not ordinary
 overfitting. The model compares each tile with its siblings in the batch, which a single image at
-scan time cannot provide. Fix in the trainer: shuffle samples individually across shards (no
-cover next to its stego in a batch), in ShardStream and `m6_dist.train_sequence`.
+scan time cannot provide. Both runs on v1 and v2 (`m6-stem1-e25`, `m6-v2-stem1-r1`) were spoiled
+by it; their val curves say nothing about data size or hyperparameters.
+
+**Fixed by** shuffling the training samples individually across several shards
+(`--shuffle-shards`, default **8**; 2026-12-21). Each epoch the shards are taken in the seeded
+order, 8 at a time (a *shuffle window*, ≈ 16,000 samples on v2-256), and the samples of a window
+are permuted as one (`m6_dist.window_order`, seeded by seed, epoch and window). Covers and their
+stego versions stay together in the shards (splits, prep unchanged), but in training a batch of 64
+holds on average ≈ 0.37 sibling pairs (random: 64·3/2·63/16,383) instead of ≈ 96, and never more
+than 2 versions of one cover (`MAX_SIBLINGS`; a random permutation rarely puts 3 together, those
+excess samples are swapped into other batches, deterministically). BatchNorm stays.
+
+- Same code in both loaders: `ShardStream` (single GPU; reads the next window in the background
+  while emitting the current one, ≈ 2 × 8 shards in memory, ≈ 4–6 GB at 256²) and
+  `m6_dist.train_sequence` (multi-GPU / `--cache-dir`). The DDP guarantee holds: the union of the
+  rank batches is the single-process batch of the global size (tested for 1–4 ranks and window
+  sizes 1, 2, 8); the sibling limit applies to the global batch, so also to every rank's slice.
+- Resume: `shards_done` counts the shards of completed windows; a checkpoint inside a window
+  restarts that window (at most one window, ≈ 45 s of g7.4xlarge time, is seen twice). Older
+  checkpoints with any `shards_done` are rounded down to a window. The multi-GPU path resumes
+  exactly by `samples_done` as before.
+- Every sample is seen once per epoch (class balance per epoch unchanged); validation and test keep
+  their natural order (eval-mode BN, order does not matter).
+- Recorded in `metrics.json`/`model_card.json` under `settings.sample_order`; the start-up log
+  prints `order=samples shuffled across 8 shards`.
+- Tests: `tests/test_m6_sample_order.py` (v2-256 shard layout: siblings per batch ≤ 2 and mean
+  close to random, determinism, resume, ShardStream = multi-GPU sequence) and
+  `tests/test_m6_multi_gpu.py`.
+- Check on a GPU: after the fix, mode b (BN batch statistics, grouped) must score about the same as
+  a (eval mode) on a checkpoint trained with the new order; see the result below.
 
 ## Multi-GPU training (p5en.48xlarge)
 
@@ -729,10 +758,12 @@ on g6e/g7, ≈ 10 h on g5 (plus validation and boot). Hence the 8-GPU path.
   memory-map them. The page cache keeps one copy for all ranks (2 TB RAM). A memory-mapped
   gather runs at ≈ 11,000 samples/s per thread; each rank uses `--loader-threads 3` threads that
   write into pinned memory, so the copy to the GPU is asynchronous.
-- **Order.** The single-process sample order (shuffled shards, shuffled cover groups, cover next
-  to its stego versions) is cut into global batches of `batch-size × GPUs`; rank r trains on
-  slice r. Every rank does the same number of steps; the union of the rank batches is the
-  single-process batch of the global size (tested).
+- **Order.** The single-process sample order (shuffled shards; the samples of every 8 shards,
+  `--shuffle-shards`, shuffled individually, see
+  [Diagnostic: BatchNorm and batch siblings](#diagnostic-batchnorm-and-batch-siblings---eval-only))
+  is cut into global batches of `batch-size × GPUs`; rank r trains on slice r. Every rank does the
+  same number of steps; the union of the rank batches is the single-process batch of the global
+  size (tested).
 - **Batch and LR.** `--batch-size` is per GPU; the log prints `global_batch`. `--lr-scale linear`
   multiplies `--lr` by `global batch / --lr-base-batch` (default 64); `none` (the default) keeps
   `--lr` as given. Warm-up stays `--warmup-epochs` (1 epoch = 625 steps at global batch 512).

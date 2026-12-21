@@ -5,8 +5,9 @@ checkpoint (``best.pt`` or ``ckpt/last.pt``; a local path or an ``s3://`` URI) a
 subset per split (``--eval-split``, ``--eval-samples`` each) four times, at the training batch size
 and without D4 augmentation:
 
-  a  eval mode (running BN statistics), grouped batches (each cover next to its stego, as in
-     training: shards in a fixed order, cover groups shuffled inside each shard);
+  a  eval mode (running BN statistics), grouped batches (each cover next to its stego, as
+     training did until 2026-12-21: shards in a fixed order, cover groups shuffled inside each
+     shard; training now shuffles samples individually, ``--shuffle-shards``);
   b  BN in train mode (batch statistics; no weight or running-stat updates), grouped batches;
   c  BN in train mode, samples shuffled individually (siblings separated);
   d  eval mode, shuffled (must equal a: a check of the harness).
@@ -76,7 +77,7 @@ def pick_subset(paths: list[Path], n: int, batch: int, groups_per_shard: int, se
     random groups from each (more if ``total``, the split's size, says that many shards cannot
     reach ``n``: n/total of each shard's groups plus 10 %), until ``n`` samples; trimmed to a multiple of ``batch`` (the last
     group may lose members). Returns the arrays and the grouped order (shard by shard, groups
-    shuffled inside each shard, as ShardStream does in training)."""
+    shuffled inside each shard, as ShardStream did in training until 2026-12-21)."""
     rng = random.Random(seed)
     order = list(range(len(paths)))
     rng.shuffle(order)
