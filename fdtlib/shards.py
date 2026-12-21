@@ -16,8 +16,11 @@ Each shard is ``np.savez_compressed`` with (n = samples in the shard):
     qf       uint8   (n,)                JPEG quality the cover was compressed with
     cover_id <U64    (n,)                groups a cover with its stego versions
 
-Covers and their stego versions are always in the same split and the same shard, adjacent,
-so a batch tends to contain pairs (helps steganalysis training, prevents leakage).
+Covers and their stego versions are always in the same split and the same shard, adjacent
+(prevents leakage between splits). Training does not keep them together: the trainer shuffles
+the samples of several shards individually, because with siblings in one batch BatchNorm lets
+the network compare a tile with its stego versions, which a single image at scan time cannot
+offer (train/m6_dist.py ``window_order``).
 Shards hold only arrays (``allow_pickle=False`` on load).
 
 For multi-GPU training a shard can be *unpacked* once into a directory of uncompressed ``.npy``

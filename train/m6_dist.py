@@ -9,12 +9,15 @@ Data: every shard is unpacked once into uncompressed ``.npy`` files
 the page cache holds one copy for the whole machine. Batches are gathered from those maps by a
 few threads per rank into pinned memory.
 
-Order: :func:`train_sequence` reproduces the single-process ``ShardStream`` order exactly
-(shuffled shard order, shuffled cover groups inside each shard, cover next to its stego
-versions). The sequence is cut into *global* batches of ``batch_size × world`` samples; rank r
-trains on slice r of every global batch. So with one process the batches are those of
-``ShardStream``, and with N processes the union of the N rank batches is the single-process
-batch of the global size: the same samples are seen, in the same order.
+Order: :func:`train_sequence` reproduces the single-process ``ShardStream`` order exactly:
+shuffled shard order, cut into windows of ``--shuffle-shards`` shards; the samples of each window
+are shuffled individually (:func:`window_order`), so a batch almost never holds two versions of
+the same cover (BatchNorm would otherwise let the network compare a tile with its stego siblings,
+see docs/AWS-TRAINING.md, "Diagnostic: BatchNorm and batch siblings"). The sequence is cut into
+*global* batches of ``batch_size × world`` samples; rank r trains on slice r of every global
+batch. So with one process the batches are those of ``ShardStream``, and with N processes the
+union of the N rank batches is the single-process batch of the global size: the same samples are
+seen, in the same order.
 """
 
 from __future__ import annotations
@@ -128,15 +131,11 @@ def unpack_all(data_dir: Path, infos: list[dict], cache_dir: Path, jobs: int,
 
 
 class ShardSet:
-    """The memory-mapped shards of one split plus their cover-group boundaries."""
+    """The memory-mapped shards of one split."""
 
     def __init__(self, cache_dir: Path, infos: list[dict]):
         self.data = [sh.open_unpacked(sh.unpacked_dir(cache_dir, s)) for s in infos]
         self.sizes = np.array([len(d["label"]) for d in self.data], dtype=np.int64)
-        self.bounds = []
-        for d in self.data:  # exactly as ShardStream: first occurrence of each cover_id
-            _, start = np.unique(np.asarray(d["cover_id"]), return_index=True)
-            self.bounds.append(np.sort(start).tolist() + [len(d["label"])])
 
     def __len__(self) -> int:
         return int(self.sizes.sum())
@@ -148,35 +147,108 @@ def shard_order(n_shards: int, seed: int, epoch: int) -> list[int]:
     return order
 
 
-def train_sequence(ss: ShardSet, seed: int, epoch: int):
-    """(shard index, row, position of the shard in this epoch's order) for every sample, in the
-    order ``ShardStream(shuffle=True)`` emits them."""
-    sids, rows, pos = [], [], []
-    for k, s in enumerate(shard_order(len(ss.data), seed, epoch)):
-        idx = np.arange(ss.sizes[s])
-        groups = [idx[a:b] for a, b in itertools.pairwise(ss.bounds[s])]
-        random.Random(hash((seed, epoch, k))).shuffle(groups)
-        r = np.concatenate(groups) if groups else idx
-        rows.append(r)
-        sids.append(np.full(len(r), s, dtype=np.int64))
-        pos.append(np.full(len(r), k, dtype=np.int64))
+SHUFFLE_SHARDS = 8  # default shuffle window (--shuffle-shards): shards whose samples are mixed
+MAX_SIBLINGS = 2  # at most this many versions of one cover in one (global) batch
+
+
+def window_order(cover_ids: list[np.ndarray], seed: int, epoch: int, window: int,
+                 batch: int = 0, offset: int = 0, max_siblings: int = MAX_SIBLINGS) -> np.ndarray:
+    """Training order of one shuffle window: a permutation of the window's samples (the shards'
+    samples concatenated in the given order), each sample placed individually.
+
+    Seeded by (seed, epoch, window index) only. With ``batch`` > 0 the batches are the slices
+    ``[(j·batch − offset), ((j+1)·batch − offset))`` of the window (``offset`` = samples of the
+    current batch that came from earlier windows); a random permutation rarely puts three or four
+    versions of a cover in one batch, and any cover with more than ``max_siblings`` samples in a
+    batch has the excess swapped with random samples of other batches (seeded, so deterministic).
+    Cover groups never span shards, so batches that straddle two windows obey the limit too.
+    """
+    cid = np.concatenate([np.asarray(c) for c in cover_ids]) if cover_ids else np.zeros(0, "U1")
+    n = len(cid)
+    rng = np.random.default_rng([int(seed), int(epoch), int(window)])
+    perm = rng.permutation(n)
+    if n and batch > 0 and max_siblings > 0:
+        _, gid = np.unique(cid, return_inverse=True)
+        _spread_siblings(perm, gid.ravel(), batch, offset, max_siblings, rng)
+    return perm
+
+
+def _spread_siblings(perm: np.ndarray, gid: np.ndarray, batch: int, offset: int,
+                     max_siblings: int, rng: np.random.Generator) -> None:
+    n = len(perm)
+    chunk = ((np.arange(n) + offset) // batch).tolist()
+    g = gid[perm].tolist()
+    cnt: dict[tuple[int, int], int] = {}
+    for key in zip(chunk, g, strict=True):
+        cnt[key] = cnt.get(key, 0) + 1
+    if max(cnt.values()) <= max_siblings or chunk[-1] == chunk[0]:
+        return
+    seen: dict[tuple[int, int], int] = {}
+    excess = []
+    for p, key in enumerate(zip(chunk, g, strict=True)):
+        if cnt[key] > max_siblings:
+            seen[key] = seen.get(key, 0) + 1
+            if seen[key] > max_siblings:
+                excess.append(p)
+    for p in excess:
+        for _ in range(10_000):
+            q = int(rng.integers(n))
+            cp, cq, gp, gq = chunk[p], chunk[q], g[p], g[q]
+            if cp == cq or gp == gq or cnt.get((cq, gp), 0) >= max_siblings \
+                    or cnt.get((cp, gq), 0) >= max_siblings:
+                continue
+            perm[p], perm[q] = perm[q], perm[p]
+            g[p], g[q] = gq, gp
+            cnt[(cp, gp)] -= 1
+            cnt[(cq, gq)] -= 1
+            cnt[(cq, gp)] = cnt.get((cq, gp), 0) + 1
+            cnt[(cp, gq)] = cnt.get((cp, gq), 0) + 1
+            break
+
+
+def train_sequence(ss: ShardSet, seed: int, epoch: int, shuffle_shards: int = SHUFFLE_SHARDS,
+                   batch: int = 0):
+    """(shard index, row, shards of the order before this sample's window) for every sample, in
+    the order ``ShardStream(shuffle=True, shuffle_shards=…)`` emits them with batch size
+    ``batch`` (the global batch; it only decides where the sibling limit applies)."""
+    k_win = max(1, int(shuffle_shards))
+    order = shard_order(len(ss.data), seed, epoch)
+    sids, rows, pos, total = [], [], [], 0
+    for w, start in enumerate(range(0, len(order), k_win)):
+        win = order[start:start + k_win]
+        perm = window_order([ss.data[s]["cover_id"] for s in win], seed, epoch, w, batch,
+                            total % batch if batch else 0)
+        sid = np.concatenate([np.full(ss.sizes[s], s, dtype=np.int64) for s in win])
+        row = np.concatenate([np.arange(ss.sizes[s], dtype=np.int64) for s in win])
+        sids.append(sid[perm])
+        rows.append(row[perm])
+        pos.append(np.full(len(perm), start, dtype=np.int64))
+        total += len(perm)
     if not rows:
         z = np.zeros(0, dtype=np.int64)
         return z, z, z
     return np.concatenate(sids), np.concatenate(rows), np.concatenate(pos)
 
 
-def samples_before_shard(ss: ShardSet, seed: int, epoch: int, shards_done: int) -> int:
-    """Samples in the first ``shards_done`` shards of this epoch's order (resume from a
-    checkpoint written by the single-process path)."""
+def window_start(shards_done: int, shuffle_shards: int) -> int:
+    """Shards to skip on resume: ``shards_done`` rounded down to a whole shuffle window."""
+    k_win = max(1, int(shuffle_shards))
+    return (int(shards_done) // k_win) * k_win
+
+
+def samples_before_shard(ss: ShardSet, seed: int, epoch: int, shards_done: int,
+                         shuffle_shards: int = SHUFFLE_SHARDS) -> int:
+    """Samples in the shuffle windows before ``shards_done`` (rounded down to a window) of this
+    epoch's order (resume from a checkpoint written by the single-process path)."""
     order = shard_order(len(ss.data), seed, epoch)
-    return int(ss.sizes[order[:shards_done]].sum())
+    return int(ss.sizes[order[:window_start(shards_done, shuffle_shards)]].sum())
 
 
 def train_batches(seq, batch_size: int, world: int, rank: int, start_batch: int = 0):
     """This rank's slices of the global batches ``start_batch..``. Each item: (shard ids, rows,
     meta) with meta = samples_done (global, after this batch) and shards_done (ShardStream
-    semantics: shards of the order before the one holding the batch's last sample)."""
+    semantics: shards of the order before the shuffle window holding the batch's last
+    sample)."""
     sids, rows, pos = seq
     g = batch_size * world
     for b in range(start_batch, len(sids) // g):

@@ -1,7 +1,8 @@
 """M6 – JPEG steganalysis CNN. GPU stage: pure learning, nothing else.
 
-Input: shards from prep/ (int16 DCT coefficients). On the GPU each batch is dequantised and
-inverse-DCT'd without rounding (one batched 8x8 matmul), augmented with the 8 flips/rotations
+Input: shards from prep/ (int16 DCT coefficients); training samples are shuffled individually
+across ``--shuffle-shards`` shards, so no cover sits next to its stego versions in a batch. On
+the GPU each batch is dequantised and inverse-DCT'd without rounding (one batched 8x8 matmul), augmented with the 8 flips/rotations
 that keep the JPEG grid, and fed to a timm EfficientNet-B0 (ImageNet-pretrained, 1 input
 channel). Classes (``--task multiclass``, the default): cover + one class per stego method;
 ``--task binary``: cover vs. stego (every method is class 1). Either way the detection score is
@@ -39,15 +40,14 @@ Local CPU smoke test:
 from __future__ import annotations
 
 import argparse
-import itertools
 import json
 import math
 import os
 import queue
-import random
 import sys
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -119,14 +119,25 @@ class S3Run:
 class ShardStream:
     """Background thread: shards -> fixed-size batches of numpy arrays.
 
+    Training (``shuffle=True``): the shards in a seeded order, taken ``shuffle_shards`` at a time
+    (a shuffle window); the samples of a window are shuffled individually
+    (:func:`train.m6_dist.window_order`), so the versions of one cover land in different batches
+    (at most ``m6_dist.MAX_SIBLINGS`` in one). The next window is read while the current one is
+    emitted. Evaluation (``shuffle=False``): shards and samples in their natural order, the last
+    batch may be short.
+
     Each batch carries ``shards_done``: how many shards of this epoch were fully emitted before
-    it. Resuming skips that many shards (at most one shard is seen twice).
+    it (training: the shards of the windows before the one the batch ends in). Resuming skips
+    that many shards, rounded down to a whole window (at most one window is seen twice).
     """
 
-    def __init__(self, paths, batch_size, shuffle, seed, epoch, skip_shards=0, prefetch=8):
+    def __init__(self, paths, batch_size, shuffle, seed, epoch, skip_shards=0, prefetch=8,
+                 shuffle_shards=m6d.SHUFFLE_SHARDS):
         order = list(range(len(paths)))
+        self.k_win = max(1, int(shuffle_shards))
         if shuffle:
-            random.Random(seed * 100_003 + epoch).shuffle(order)
+            order = m6d.shard_order(len(paths), seed, epoch)
+            skip_shards = m6d.window_start(skip_shards, self.k_win)
         self.paths = [paths[i] for i in order][skip_shards:]
         self.skip = skip_shards
         self.bs, self.shuffle, self.seed, self.epoch = batch_size, shuffle, seed, epoch
@@ -134,37 +145,82 @@ class ShardStream:
         threading.Thread(target=self._run, daemon=True).start()
 
     def _run(self):
-        buf: dict[str, list] = {"y": [], "qt": [], "label": []}
-        nbuf, done = 0, self.skip
         try:
-            for k, p in enumerate(self.paths):
-                d = sh.read_shard(p)
-                n = len(d["label"])
-                idx = np.arange(n)
-                if self.shuffle:  # shuffle cover groups, keep each cover next to its stego
-                    _, start = np.unique(d["cover_id"], return_index=True)
-                    bounds = np.sort(start).tolist() + [n]
-                    groups = [idx[a:b] for a, b in itertools.pairwise(bounds)]
-                    random.Random(hash((self.seed, self.epoch, self.skip + k))).shuffle(groups)
-                    idx = np.concatenate(groups)
-                for key in buf:
-                    buf[key].append(d[key][idx])
-                nbuf += n
-                while nbuf >= self.bs:
-                    batch = {key: np.concatenate(v) for key, v in buf.items()}
-                    out = {key: v[: self.bs] for key, v in batch.items()}
-                    out["shards_done"] = done
-                    self.q.put(out)
-                    buf = {key: [v[self.bs :]] for key, v in batch.items()}
-                    nbuf -= self.bs
-                done = self.skip + k + 1
-            if nbuf and not self.shuffle:  # keep the tail for evaluation
-                batch = {key: np.concatenate(v) for key, v in buf.items()}
-                batch["shards_done"] = done
-                self.q.put(batch)
+            if self.shuffle:
+                self._run_mixed()
+            else:
+                self._run_plain()
         except Exception as e:
             self.q.put(e)
         self.q.put(None)
+
+    def _run_plain(self):
+        buf: dict[str, list] = {"y": [], "qt": [], "label": []}
+        nbuf, done = 0, self.skip
+        for k, p in enumerate(self.paths):
+            d = sh.read_shard(p)
+            for key in buf:
+                buf[key].append(d[key])
+            nbuf += len(d["label"])
+            while nbuf >= self.bs:
+                batch = {key: np.concatenate(v) for key, v in buf.items()}
+                out = {key: v[: self.bs] for key, v in batch.items()}
+                out["shards_done"] = done
+                self.q.put(out)
+                buf = {key: [v[self.bs :]] for key, v in batch.items()}
+                nbuf -= self.bs
+            done = self.skip + k + 1
+        if nbuf:  # keep the tail for evaluation
+            batch = {key: np.concatenate(v) for key, v in buf.items()}
+            batch["shards_done"] = done
+            self.q.put(batch)
+
+    def _run_mixed(self):
+        keys = ("y", "qt", "label")
+        windows = [self.paths[i:i + self.k_win] for i in range(0, len(self.paths), self.k_win)]
+        w0 = self.skip // self.k_win
+        carry: dict[str, np.ndarray] | None = None
+        with ThreadPoolExecutor(2) as pool:
+            futs = [pool.submit(sh.read_shard, p) for p in windows[0]] if windows else []
+            for w, _ in enumerate(windows):
+                parts = [f.result() for f in futs]
+                futs = ([pool.submit(sh.read_shard, p) for p in windows[w + 1]]
+                        if w + 1 < len(windows) else [])
+                ncarry = 0 if carry is None else len(carry["label"])
+                perm = m6d.window_order([d["cover_id"] for d in parts], self.seed, self.epoch,
+                                        w0 + w, self.bs, ncarry)
+                # window position -> (shard of the window, row); gathered per batch, no copy of
+                # the whole window
+                src = np.concatenate([np.full(len(d["label"]), i, np.int64)
+                                      for i, d in enumerate(parts)])[perm]
+                row = np.concatenate([np.arange(len(d["label"]), dtype=np.int64)
+                                      for d in parts])[perm]
+
+                def take(a, b, parts=parts, src=src, row=row):
+                    s, r = src[a:b], row[a:b]
+                    out = {k: np.empty((b - a, *parts[0][k].shape[1:]), parts[0][k].dtype)
+                           for k in keys}
+                    for i in np.unique(s):
+                        m = s == i
+                        for k in keys:
+                            out[k][m] = parts[i][k][r[m]]
+                    return out
+
+                done = self.skip + w * self.k_win
+                n, pos = len(perm), 0
+                if carry is not None:
+                    pos = min(self.bs - ncarry, n)
+                    head = take(0, pos)
+                    carry = {k: np.concatenate([carry[k], head[k]]) for k in keys}
+                    if len(carry["label"]) == self.bs:
+                        self.q.put({**carry, "shards_done": done})
+                        carry = None
+                while carry is None and pos + self.bs <= n:
+                    self.q.put({**take(pos, pos + self.bs), "shards_done": done})
+                    pos += self.bs
+                if carry is None and pos < n:
+                    carry = take(pos, n)
+                del parts, take
 
     def __iter__(self):
         while (item := self.q.get()) is not None:
@@ -313,7 +369,9 @@ def effective_settings(args, lr_base: float, warmup_steps: int, cw: list[float])
             "dropout": args.dropout, "drop_path": args.drop_path,
             "label_smoothing": args.label_smoothing, "class_weights": cw,
             "early_stop_patience": args.early_stop_patience,
-            "early_stop_min_delta": args.early_stop_min_delta}
+            "early_stop_min_delta": args.early_stop_min_delta,
+            "sample_order": {"shuffle_shards": getattr(args, "shuffle_shards", None),
+                             "max_siblings_per_batch": m6d.MAX_SIBLINGS}}
 
 
 # --------------------------------------------------------------------------- model
@@ -374,6 +432,11 @@ def parse_args(argv):
     ap.add_argument("--verify-shards", action=argparse.BooleanOptionalAction, default=True)
     ap.add_argument("--max-steps", type=int, default=0, help="stop after N steps (smoke tests)")
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--shuffle-shards", type=int, default=m6d.SHUFFLE_SHARDS,
+                    help="training order: shuffle the samples of this many shards together "
+                         "(individually, so a batch almost never holds two versions of one "
+                         f"cover; at most {m6d.MAX_SIBLINGS}); memory: this many shards x 2 "
+                         "(read-ahead)")
     ap.add_argument("--log-every", type=int, default=50)
     ap.add_argument("--no-export", action="store_true")
     ap.add_argument("--cache-dir", type=Path, default=None,
@@ -399,6 +462,8 @@ def parse_args(argv):
     args = ap.parse_args(argv)
     if args.eval_only and not args.eval_ckpt:
         ap.error("--eval-only needs --eval-ckpt")
+    if args.shuffle_shards < 1:
+        ap.error("--shuffle-shards must be >= 1")
     return args
 
 
@@ -566,7 +631,9 @@ def _main(args, dd: m6d.Dist) -> int:
         f"min_delta={args.early_stop_min_delta:g}")
     say(f"world_size={world} batch/gpu={args.batch_size} global_batch={gbatch} "
         f"lr={lr_base:g} (--lr {args.lr:g}, --lr-scale {args.lr_scale}) warmup_steps={warmup} "
-        f"loader={'unpacked+mmap' if indexed else 'npz ShardStream'}")
+        f"loader={'unpacked+mmap' if indexed else 'npz ShardStream'} "
+        f"order=samples shuffled across {args.shuffle_shards} shards "
+        f"(<= {m6d.MAX_SIBLINGS} versions of a cover per batch)")
 
     if state.get("stopped_early"):  # resumed after the early-stop decision: just finish
         say(f"early stop already decided at epoch {state['stopped_early']['epoch']}; finishing")
@@ -574,18 +641,19 @@ def _main(args, dd: m6d.Dist) -> int:
         ep = state["epoch"]
         t_ep, seen, t_log, wait = time.time(), 0, time.time(), 0.0
         if indexed:
-            seq = m6d.train_sequence(sets["train"], args.seed, ep)
+            seq = m6d.train_sequence(sets["train"], args.seed, ep, args.shuffle_shards, gbatch)
             done = state.get("samples_done")
             if done is None:  # checkpoint from the ShardStream path
                 done = m6d.samples_before_shard(sets["train"], args.seed, ep,
-                                                state["shards_done"])
+                                                state["shards_done"], args.shuffle_shards)
             stream = m6d.IndexedStream(
                 sets["train"], m6d.train_batches(seq, args.batch_size, world, dd.rank,
                                                  done // gbatch),
                 args.loader_threads, pin=pin)
         else:
             stream = ShardStream(train_paths, args.batch_size, shuffle=True, seed=args.seed,
-                                 epoch=ep, skip_shards=state["shards_done"])
+                                 epoch=ep, skip_shards=state["shards_done"],
+                                 shuffle_shards=args.shuffle_shards)
         it = iter(stream)
         while True:
             t_w = time.perf_counter()

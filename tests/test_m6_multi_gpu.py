@@ -99,19 +99,22 @@ def test_unpack_all_parallel_shares(ds, tmp_path):
 
 
 # ------------------------------------------------------------------ sample order
-def shardstream_batches(ds, bs, epoch, skip=0):
+def shardstream_batches(ds, bs, epoch, skip=0, shuffle_shards=m6d.SHUFFLE_SHARDS):
     index = sh.load_index(ds)
     paths = [ds / s["path"] for s in sh.shards_of(index, "train")]
-    return list(m6.ShardStream(paths, bs, shuffle=True, seed=7, epoch=epoch, skip_shards=skip))
+    return list(m6.ShardStream(paths, bs, shuffle=True, seed=7, epoch=epoch, skip_shards=skip,
+                               shuffle_shards=shuffle_shards))
 
 
+@pytest.mark.parametrize("shuffle_shards", [1, 2, 8])
 @pytest.mark.parametrize("world", [1, 2, 3])
 @pytest.mark.parametrize("epoch", [0, 1])
-def test_global_batches_equal_single_process_batches(ds, tmp_path, world, epoch):
+def test_global_batches_equal_single_process_batches(ds, tmp_path, world, epoch, shuffle_shards):
     ss = shard_set(ds, "train", tmp_path)
     bs = 4
-    ref = shardstream_batches(ds, bs * world, epoch)
-    seq = m6d.train_sequence(ss, seed=7, epoch=epoch)
+    ref = shardstream_batches(ds, bs * world, epoch, shuffle_shards=shuffle_shards)
+    seq = m6d.train_sequence(ss, seed=7, epoch=epoch, shuffle_shards=shuffle_shards,
+                             batch=bs * world)
     ranks = [list(m6d.train_batches(seq, bs, world, r)) for r in range(world)]
     assert all(len(r) == len(ref) for r in ranks)  # equal steps on every rank
     assert len(ref) == len(ss) // (bs * world)
@@ -128,20 +131,25 @@ def test_global_batches_equal_single_process_batches(ds, tmp_path, world, epoch)
 
 def test_resume_positions(ds, tmp_path):
     ss = shard_set(ds, "train", tmp_path)
-    seq = m6d.train_sequence(ss, seed=7, epoch=0)
+    seq = m6d.train_sequence(ss, seed=7, epoch=0, shuffle_shards=2, batch=8)
     full = list(m6d.train_batches(seq, 4, 2, 0))
     late = list(m6d.train_batches(seq, 4, 2, 0, start_batch=3))
     assert len(late) == len(full) - 3
     for a, b in zip(late, full[3:], strict=True):
         assert np.array_equal(a[0], b[0]) and np.array_equal(a[1], b[1]) and a[2] == b[2]
     order = m6d.shard_order(4, 7, 0)
-    assert m6d.samples_before_shard(ss, 7, 0, 2) == int(ss.sizes[order[:2]].sum())
-    # resuming the old path after shards_done skips exactly those shards
-    ref = shardstream_batches(ds, 8, 0, skip=2)
-    pos0 = m6d.samples_before_shard(ss, 7, 0, 2)
-    assert np.array_equal(ref[0]["label"],
-                          m6d.gather_batch(ss, seq[0][pos0:pos0 + 8], seq[1][pos0:pos0 + 8],
-                                           False)["label"].numpy())
+    assert m6d.samples_before_shard(ss, 7, 0, 2, 2) == int(ss.sizes[order[:2]].sum())
+    assert m6d.samples_before_shard(ss, 7, 0, 3, 2) == int(ss.sizes[order[:2]].sum())
+    assert m6d.samples_before_shard(ss, 7, 0, 3, 8) == 0  # rounded down to a whole window
+    # the old path resumed after shards_done (window 2) emits exactly the later windows' samples
+    ref = shardstream_batches(ds, 8, 0, skip=2, shuffle_shards=2)
+    pos0 = m6d.samples_before_shard(ss, 7, 0, 2, 2)
+    rest = len(ss) - pos0
+    assert len(ref) == rest // 8 and all(b["shards_done"] >= 2 for b in ref)
+    want = m6d.gather_batch(ss, seq[0][pos0:], seq[1][pos0:], False)
+    got = np.concatenate([b["y"] for b in ref])
+    key = lambda y: sorted(map(bytes, y.reshape(len(y), -1)))  # noqa: E731
+    assert set(key(got)) <= set(key(want["y"].numpy()))
 
 
 def test_eval_batches_cover_everything_once(ds, tmp_path):
@@ -157,7 +165,7 @@ def test_eval_batches_cover_everything_once(ds, tmp_path):
 
 def test_indexed_stream_order_and_early_stop(ds, tmp_path):
     ss = shard_set(ds, "train", tmp_path)
-    seq = m6d.train_sequence(ss, seed=1, epoch=0)
+    seq = m6d.train_sequence(ss, seed=1, epoch=0, batch=4)
     items = list(m6d.train_batches(seq, 4, 1, 0))
     got = [b["samples_done"] for b in m6d.IndexedStream(ss, items, threads=3, prefetch=1)]
     assert got == [m[2]["samples_done"] for m in items]
@@ -228,7 +236,15 @@ def test_ddp_two_processes_end_to_end(ds, tmp_path):
     model.load_state_dict(best["model"])
     index = sh.load_index(ds)
     paths = [ds / s["path"] for s in sh.shards_of(index, "test")]
-    ref = m6.evaluate(model, paths, m6.GpuTransform(torch.device("cpu")), args, CLASSES, None)
+    # same thread count as the trainer processes (OMP_NUM_THREADS=1): a barely trained model
+    # scores every sample within ~1e-6, where another CPU kernel split can flip the ranking
+    threads = torch.get_num_threads()
+    torch.set_num_threads(1)
+    try:
+        ref = m6.evaluate(model, paths, m6.GpuTransform(torch.device("cpu")), args, CLASSES,
+                          None)
+    finally:
+        torch.set_num_threads(threads)
     assert ref.keys() == metrics["test"].keys()
     for k, v in ref.items():
         assert metrics["test"][k] == pytest.approx(v, abs=1e-6), k
