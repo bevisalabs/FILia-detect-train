@@ -24,7 +24,7 @@
 #   FDT_BUCKET / FDT_PREFIX  if FDT_BUCKET is set, upload the dataset to
 #                   s3://$FDT_BUCKET/$FDT_PREFIX/datasets/$FDT_DATASET/
 #   FDT_SHUTDOWN=1  power off at the end (used on the prep instance)
-#   FDT_STEGO_WORKERS  stego processes (default: half the CPUs, the fastest measured; prep/stego.py)
+#   FDT_STEGO_WORKERS  stego processes (default: 5/8 of the CPUs, the fastest measured; prep/stego.py)
 #   FDT_STEGO_BENCH N -> benchmark only: covers from the first N items of the first manifest
 #                   (no raw backup), then prep.stego_bench runs the stego step once per variant
 #                   (FDT_STEGO_BENCH_VARIANTS, see prep/stego_bench.py) and uploads bench.json/.md
@@ -166,6 +166,20 @@ if [[ -n "${FDT_STEGO_BENCH:-}" ]]; then
   if [[ -n "${FDT_BUCKET:-}" ]]; then
     aws s3 cp --only-show-errors --recursive "$ROOT/bench" \
       "s3://${FDT_BUCKET}/${FDT_PREFIX:-filia-detect}/logs/stego-bench-$(date -u +%Y%m%dT%H%M%SZ)/"
+    # the record aws/launch_prep.sh needs before a full run on this type with this commit
+    tok="$(curl -s -m 2 -X PUT http://169.254.169.254/latest/api/token \
+      -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' || true)"
+    itype="$(curl -s -m 2 -H "X-aws-ec2-metadata-token: ${tok}" \
+      http://169.254.169.254/latest/meta-data/instance-type || true)"
+    if [[ "$bench_rc" == 0 && -n "${FDT_CODE_SHA:-}" && "$itype" =~ ^[a-z0-9]+\.[a-z0-9]+$ ]] \
+       && "${PY[@]}" fdtlib.benchrec prep --bench "$ROOT/bench/bench.json" --type "$itype" \
+            --commit "$FDT_CODE_SHA" --out "$ROOT/bench/record.json"; then
+      aws s3 cp --only-show-errors "$ROOT/bench/record.json" \
+        "s3://${FDT_BUCKET}/${FDT_PREFIX:-filia-detect}/bench/prep/${itype}/${FDT_CODE_SHA}.json"
+      log "benchmark record: bench/prep/${itype}/${FDT_CODE_SHA}.json"
+    else
+      log "WARNING: no benchmark record written (needs rc 0, FDT_CODE_SHA, the instance type and the 'malloc' variant)"
+    fi
   fi
   log "stego benchmark done (rc ${bench_rc})"
   exit "$bench_rc"

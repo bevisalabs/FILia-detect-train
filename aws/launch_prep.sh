@@ -12,6 +12,8 @@
 # The instance downloads the covers listed in $FDT_MANIFESTS (hash-verified), builds tiles,
 # embeds stego with conseal on all cores, writes shards, uploads them to
 # s3://$FDT_BUCKET/$FDT_PREFIX/datasets/$FDT_DATASET/ and terminates itself.
+# A full run needs a benchmark of the same commit on the same type first (FDT_STEGO_BENCH=...,
+# see docs/AWS-TRAINING.md "Benchmark before every full run"); FDT_SKIP_BENCH=1 = owner's OK only.
 # You can run the same thing on a laptop instead: FDT_BUCKET=... prep/run_prep.sh
 set -Eeuo pipefail
 # shellcheck source=aws/common.sh
@@ -30,14 +32,21 @@ if [[ "${FDT_DRY_RUN:-0}" == 1 ]]; then
   else log "job: manifests '${FDT_MANIFESTS}'"; fi
   if [[ -f "${FDT_SSH_KEY}.pub" ]]; then log "SSH key: ${FDT_SSH_KEY}.pub"; else log "SSH key: none (aws/ssh-key.sh)"; fi
   log "security group: ${FDT_SECURITY_GROUP_ID:-(default; port 22 closed)}"
+  if [[ -n "${FDT_STEGO_BENCH:-}${FDT_SELFTEST_MINUTES:-}${FDT_SYNTHETIC:-}" ]]; then log "benchmark gate: exempt"
+  else log "benchmark gate: needs bench/prep/<type>/$(git -C "$REPO_DIR" rev-parse --short=12 HEAD).json (verdict ok, <= ${FDT_BENCH_MAX_AGE_DAYS:-7} days) for one of the types${FDT_SKIP_BENCH:+; SKIPPED (FDT_SKIP_BENCH)}"; fi
   log "dry run: nothing launched, no AWS API called"
   exit 0
 fi
 if s3_exists "${S3_BASE}/datasets/${FDT_DATASET}/dataset.json"; then
   die "dataset ${FDT_DATASET} already exists in S3; pick a new FDT_DATASET (datasets are immutable)"
 fi
+if [[ -n "${FDT_STEGO_BENCH:-}${FDT_SELFTEST_MINUTES:-}${FDT_SYNTHETIC:-}" ]]; then
+  log "benchmark/self-test/smoke run: exempt from the benchmark gate"
+else
+  require_bench prep FDT_PREP_INSTANCE_TYPES
+fi
 upload_code
-export FDT_CODE_URI="$CODE_URI"
+export FDT_CODE_URI="$CODE_URI" FDT_CODE_SHA="$CODE_SHA"
 if [[ -n "${FDT_SELFTEST_MINUTES:-}" ]]; then
   log "prep ${FDT_DATASET}: self-test, the job idles ${FDT_SELFTEST_MINUTES} min and uploads no dataset"
 elif [[ -n "${FDT_OI_TRAIN_N:-}" ]]; then
@@ -50,4 +59,4 @@ launch_and_watch prep "$FDT_PREP_AMI_SSM" "${FDT_PREP_ROOT_GB:-300}" "${FDT_PREP
   "$AWS_DIR/bootstrap-prep.sh" "${S3_BASE}/datasets/${FDT_DATASET}/dataset.json" \
   "$FDT_PREP_INSTANCE_TYPES" "${FDT_PREP_MARKET:-spot}" \
   FDT_BUCKET FDT_PREFIX FDT_DATASET FDT_RUN_ID FDT_CODE_URI FDT_UV_VERSION FDT_MANIFESTS FDT_OI_TRAIN_N \
-  FDT_SYNTHETIC FDT_SELFTEST_MINUTES FDT_STEGO_BENCH FDT_STEGO_BENCH_VARIANTS FDT_STEGO_WORKERS FDT_TILE FDT_TILES_PER_IMAGE FDT_METHODS FDT_EVAL_ONLY_FAMILIES AWS_REGION AWS_DEFAULT_REGION
+  FDT_SYNTHETIC FDT_SELFTEST_MINUTES FDT_STEGO_BENCH FDT_STEGO_BENCH_VARIANTS FDT_STEGO_WORKERS FDT_CODE_SHA FDT_TILE FDT_TILES_PER_IMAGE FDT_METHODS FDT_EVAL_ONLY_FAMILIES AWS_REGION AWS_DEFAULT_REGION

@@ -14,8 +14,8 @@ and zero, so ~40 % of the time went to page faults and 64 processes contended in
 the output is byte-identical either way.
 
 Workers: with the tuning the step is limited by memory bandwidth and shared cache, not by cores.
-On c7a.16xlarge (64 cores) 32-40 workers embed ~330 covers/s, 64 workers only ~240; on
-c6i.16xlarge 32 workers are also the fastest. Hence the default of half the CPUs
+On c7a.16xlarge (64 cores, the prep type) 40 workers embed ~330 covers/s, 32 ~310-327, 64 only
+~240 (c6i.16xlarge: 73-77 at 32-40, 67 at 64). Hence the default of 5/8 of the CPUs
 (FDT_STEGO_WORKERS or --workers to override).
 
     uv run --group prep python -I -m prep.stego --work /data/work --methods juniward,uerd,nsf5
@@ -74,16 +74,18 @@ def tune_malloc() -> bool:
 
 
 def default_workers() -> int:
-    """FDT_STEGO_WORKERS, else half the CPUs (measured fastest, see the module docstring)."""
+    """FDT_STEGO_WORKERS, else 5/8 of the CPUs (measured fastest, see the module docstring)."""
     env = os.environ.get("FDT_STEGO_WORKERS", "")
-    return int(env) if env.isdigit() and int(env) > 0 else max(1, (os.cpu_count() or 2) // 2)
+    return int(env) if env.isdigit() and int(env) > 0 else max(1, (os.cpu_count() or 1) * 5 // 8)
 
 
 def _cpu_max() -> str:
-    """cgroup v2 CPU quota of this process ("max 100000" = no limit), or "?"."""
+    """cgroup v2 CPU quota of this process ("max 100000" or "none" = no limit), or "?"."""
     try:
         rel = Path("/proc/self/cgroup").read_text().split("::", 1)[1].strip()
         return Path("/sys/fs/cgroup", rel.lstrip("/"), "cpu.max").read_text().strip()
+    except FileNotFoundError:  # root cgroup or cpu controller off: no quota here
+        return "none"
     except (OSError, IndexError):
         return "?"
 
@@ -156,7 +158,7 @@ def main(argv: list[str] | None = None) -> int:
                     help="override range, e.g. juniward=0.2:0.4 (repeatable)")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--workers", type=int, default=default_workers(),
-                    help="default: FDT_STEGO_WORKERS, else half the CPUs")
+                    help="default: FDT_STEGO_WORKERS, else 5/8 of the CPUs")
     ap.add_argument("--chunksize", type=int, default=8, help="covers per task sent to a worker")
     args = ap.parse_args(argv)
 

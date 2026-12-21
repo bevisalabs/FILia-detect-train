@@ -47,11 +47,11 @@ def _run(work: Path, mallopt: str, workers: int, chunk: int) -> str:
 
 def test_default_workers(monkeypatch):
     monkeypatch.delenv("FDT_STEGO_WORKERS", raising=False)
-    assert stego.default_workers() == max(1, (os.cpu_count() or 2) // 2)
+    assert stego.default_workers() == max(1, (os.cpu_count() or 1) * 5 // 8)
     monkeypatch.setenv("FDT_STEGO_WORKERS", "7")
     assert stego.default_workers() == 7
     monkeypatch.setenv("FDT_STEGO_WORKERS", "0")
-    assert stego.default_workers() == max(1, (os.cpu_count() or 2) // 2)
+    assert stego.default_workers() == max(1, (os.cpu_count() or 1) * 5 // 8)
 
 
 def test_tune_malloc_switch(monkeypatch):

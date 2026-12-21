@@ -139,7 +139,10 @@ uv run python -I -m train.m6_jpeg_stego --data /tmp/fdt/datasets/smoke --run-dir
 
    The launchers ship the *committed* code (`git archive HEAD`), so commit manifests before launching.
 
-2. **Run prep on a CPU Spot instance** (or locally: `FDT_BUCKET=... prep/run_prep.sh`):
+2. **Run prep on a CPU Spot instance** (or locally: `FDT_BUCKET=... prep/run_prep.sh`), after
+   the benchmark of the same commit and type
+   ([Benchmark before every full run](#benchmark-before-every-full-run); the launcher refuses
+   otherwise):
 
    ```bash
    FDT_DATASET=v1-256 FDT_TILE=256 FDT_MANIFESTS=data/covers-openimages-100k.toml aws/launch_prep.sh
@@ -150,6 +153,27 @@ uv run python -I -m train.m6_jpeg_stego --data /tmp/fdt/datasets/smoke --run-dir
    `s3://$FDT_BUCKET/$FDT_PREFIX/datasets/v1-256/` and terminates. Datasets are immutable: a new
    setting needs a new `FDT_DATASET`.
 
+#### Benchmark before every full run
+
+Owner rule of 2026-12-21 (binding: [AGENT-TRAINING-INSTRUCTIONS.md §0, rule 10](AGENT-TRAINING-INSTRUCTIONS.md#0-rules-that-always-apply)):
+the prep run `prep-v2-256` spent hours at a ninth of the possible speed, which a 10-minute
+benchmark would have shown. So every full run is preceded by a short benchmark on the **same
+instance type, commit and settings**, and the launchers enforce it:
+
+| | Benchmark | Writes | Judged on |
+|---|---|---|---|
+| prep | `FDT_STEGO_BENCH=N` (first N covers of the first manifest; variant `malloc` = the real settings) | `bench/prep/<type>/<commit>.json` | covers/s; system time ≤ 20 %; ≥ 70 % busy of the CPUs the step uses |
+| train | `FDT_BENCH=1` (configured `FDT_TRAIN_ARGS` + `--epochs 1 --max-steps 600 --log-every 100 --no-export`), or any `--max-steps` ≤ 2000 | `bench/train/<type>/<commit>.json` | img/s (median of the second half); GPU utilisation ≥ 70 %; system time ≤ 20 % |
+
+A record has `verdict` `ok` or `investigate` with the reasons (`fdtlib/benchrec.py`). Without a
+record with verdict `ok` for the shipped commit (`git rev-parse --short=12 HEAD`), at most
+`FDT_BENCH_MAX_AGE_DAYS` (7) days old, `aws/launch_prep.sh` and `aws/launch_train.sh` stop before
+launching anything; with records for only some of the configured types they launch only on
+those, and they print each record's numbers (`aws/bench_check.py`). A new commit needs a new
+benchmark. Dry runs show what the gate needs; dry runs, self-tests, synthetic smoke runs and the
+benchmarks are exempt. `FDT_SKIP_BENCH=1` bypasses it with a loud warning: **owner's explicit OK
+only**.
+
 #### Prep throughput (stego)
 
 Measured on 2026-12-21 with `FDT_STEGO_BENCH` (below), 12,000 real Open Images covers at 256²,
@@ -159,8 +183,9 @@ J-UNIWARD + UERD + nsF5 per cover, every variant byte-identical (same SHA-256 ov
 |---|---|---|---|
 | before (64 workers, glibc defaults) | 37 | 98 % | 89 % |
 | heap tuning, 64 workers | 239 | 98 % | 1 % |
-| heap tuning, 48 / 40 / **32 (default)** / 24 workers | 310 / 333 / **327** / 287 | 74 / 62 / 50 / 38 % | ≈ 1 % |
-| c6i.16xlarge: before / tuned 64 / tuned 32 workers | 41 / 67 / 77 | 98 / 99 / 50 % | 78 / 0.5 / 0.3 % |
+| heap tuning, 48 / **40 (default)** / 32 / 24 workers | 310 / **333** / 327 / 287 | 74 / 62 / 50 / 38 % | ≈ 1 % |
+| verification run, final code: before / 40 / 32 workers | 36.9 / **330** / 308 | 99 / 62 / 48 % | 90 / 1 / 1 % |
+| c6i.16xlarge: before / tuned 64 / 40 / 32 workers | 41 / 67 / 73 / 77 | 98 / 99 / 62 / 50 % | 78 / 0.5 / 0.4 / 0.3 % |
 
 - **Cause of the old slowness:** conseal's payload search allocates and frees ~1.5 MB numpy
   arrays hundreds of times per cover. With glibc's default heap settings each one was a fresh
@@ -171,9 +196,11 @@ J-UNIWARD + UERD + nsF5 per cover, every variant byte-identical (same SHA-256 ov
   busy, no idle, all 64 CPUs usable); on Intel (c6i) the same run showed 98 % in CloudWatch.
   `prep/stego.py` now sets the heap thresholds with `mallopt` in every worker
   (`FDT_STEGO_MALLOPT=0` switches it off for comparisons).
-- **Why half the CPUs:** with the tuning the step is limited by memory bandwidth and shared
+- **Why 5/8 of the CPUs:** with the tuning the step is limited by memory bandwidth and shared
   cache, not cores. More than ~40 workers on c7a make every cover slower (0.26 CPU-s per cover
-  at 64 workers vs 0.10 at 32), so the default is half the CPUs; `FDT_STEGO_WORKERS` overrides.
+  at 64 workers vs 0.12 at 40), so the default is 5/8 of the CPUs (40 of 64; fastest on c7a,
+  5 % behind 32 on c6i); `FDT_STEGO_WORKERS` overrides. The stego log line also prints how many
+  CPUs the process may use and its cgroup quota (64 of 64, none, on the prep instance).
   Low CPU use in the heartbeat during stego is therefore expected now.
 - **Benchmark it yourself** (≈ 10 min, ≈ US$0.15 on c7a Spot; uploads
   `logs/stego-bench-<time>/bench.md` and `bench.json`, builds no dataset):
@@ -191,13 +218,13 @@ J-UNIWARD + UERD + nsF5 per cover, every variant byte-identical (same SHA-256 ov
 
 ### 4. Train (GPU)
 
-1. **Benchmark first (about 15 min, under US$0.50).** This checks the driver, the quota and the
-   real throughput before you spend on a full run:
+1. **Benchmark first (about 15 min, under US$0.50; required, see
+   [Benchmark before every full run](#benchmark-before-every-full-run)).** This checks the driver,
+   the quota and the real throughput with the full run's settings before you spend on it:
 
    ```bash
-   FDT_RUN_ID=bench-g5 FDT_TRAIN_INSTANCE_TYPES=g5.xlarge \
-   FDT_TRAIN_ARGS="--epochs 1 --max-steps 600 --log-every 100 --no-export" aws/launch_train.sh
-   aws/results.sh bench-g5      # img_per_s is in train_log.jsonl
+   FDT_BENCH=1 FDT_RUN_ID=bench-g5 FDT_TRAIN_INSTANCE_TYPES=g5.xlarge aws/launch_train.sh
+   aws/results.sh bench-g5      # img_per_s is in train_log.jsonl; the record in bench/train/
    ```
 
    To compare several types, use the loop in

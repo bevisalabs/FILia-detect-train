@@ -28,7 +28,7 @@ from fdtlib import jsonl
 CPU_FIELDS = ("user", "nice", "system", "idle", "iowait", "irq", "softirq", "steal")
 # A variant name is "baseline" (FDT_STEGO_MALLOPT=0) or "malloc" (the default tuning), then
 # optional parts joined by "-": w<x> workers = x times the CPU count (default: prep.stego's
-# default, half the CPUs), c<n> chunk size
+# default, 5/8 of the CPUs), c<n> chunk size
 # (default 8), thp (glibc.malloc.hugetlb=1: transparent huge pages for the heap), 1thread
 # (OMP/OpenBLAS/MKL threads = 1). Example: malloc-w0.5-thp.
 DEFAULT_VARIANTS = "baseline-w1,malloc-w1,malloc"
