@@ -9,13 +9,14 @@ stay together in one shard. Train shards are shuffled at cover-group level; val/
 from __future__ import annotations
 
 import argparse
+import gzip
 import hashlib
 import json
 import os
 import random
 import sys
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from multiprocessing import Pool
 from pathlib import Path
 
@@ -52,6 +53,31 @@ def build_shard(job: tuple) -> dict:
             "sha256": mf.sha256_file(out / rel), "counts": dict(counts)}
 
 
+def cover_summary(work: Path, kept: list[dict], skipped: int) -> dict:
+    """QF / double-compression distribution of the covers in the dataset (+ prep.covers summary)."""
+    def hist(values) -> dict[str, int]:
+        return {str(k): v for k, v in sorted(Counter(values).items())}
+
+    doubles = [c for c in kept if c.get("qf1") is not None]
+    summary = {
+        "n": len(kept),
+        "skipped_incomplete_stego": skipped,
+        "double": len(doubles),
+        "single": len(kept) - len(doubles),
+        "qf": hist(c["qf"] for c in kept),
+        "qf_single": hist(c["qf"] for c in kept if c.get("qf1") is None),
+        "qf_double": hist(c["qf"] for c in doubles),
+        "qf1": hist(c["qf1"] for c in doubles),
+        "qf1_below_qf2": sum(c["qf1"] < c["qf"] for c in doubles),
+        "qf1_above_qf2": sum(c["qf1"] > c["qf"] for c in doubles),
+        "per_split": hist(c["split"] for c in kept),
+    }
+    prep = work / "covers_summary.json"
+    if prep.exists():
+        summary["prep"] = json.loads(prep.read_text())
+    return summary
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     ap.add_argument("--work", type=Path, required=True)
@@ -74,12 +100,14 @@ def main(argv: list[str] | None = None) -> int:
     classes = ["cover"] + methods
 
     by_split = defaultdict(list)
+    skipped = 0
     for cid in sorted(covers):
         c = covers[cid]
         st = sorted(stego.get(cid, []), key=lambda s: s["method"])
         have = [s["method"] for s in st]
         if have != methods and not (args.allow_incomplete and len(set(have)) == len(have)):
             print(f"skip {cid}: incomplete stego set", file=sys.stderr)
+            skipped += 1
             continue
         by_split[c["split"]].append((c, st))
 
@@ -107,11 +135,20 @@ def main(argv: list[str] | None = None) -> int:
         "licences": licences,
         "ship_ok": all(lic in mf.PERMISSIVE_LICENCES for lic in licences),
         "splits": {s: sum(i["n"] for i in infos if i["split"] == s) for s in by_split},
+        "class_counts": {s: {k: sum(i["counts"].get(k, 0) for i in infos if i["split"] == s)
+                             for k in classes} for s in by_split},
+        "covers": cover_summary(work, [g[0] for gs in by_split.values() for g in gs], skipped),
         "shards": sorted(infos, key=lambda i: i["path"]),
     }
     index["content_sha256"] = hashlib.sha256(
         json.dumps([(s["path"], s["sha256"]) for s in index["shards"]]).encode()
     ).hexdigest()
+    # Per-cover compression history (QF1/QF2, double) for evaluating subgroups; not a shard field.
+    meta = sorted(({k: c.get(k) for k in ("cover_id", "split", "qf", "qf1", "double", "source_id")}
+                   for gs in by_split.values() for c, _ in gs), key=lambda r: r["cover_id"])
+    with gzip.open(out / "covers.jsonl.gz", "wt", encoding="utf-8") as f:
+        for r in meta:
+            f.write(json.dumps(r, sort_keys=True) + "\n")
     (out / "dataset.json").write_text(json.dumps(index, indent=1))
     print(f"{len(infos)} shards, samples per split {index['splits']}, classes {classes}",
           file=sys.stderr)
