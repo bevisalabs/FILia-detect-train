@@ -722,6 +722,70 @@ excess samples are swapped into other batches, deterministically). BatchNorm sta
 - Check on a GPU: after the fix, mode b (BN batch statistics, grouped) must score about the same as
   a (eval mode) on a checkpoint trained with the new order; see the result below.
 
+## Long-run options: selection metric, EMA, PreciseBN, guards, payload head
+
+Status: 2026-12-21. Tested locally on CPU (single process and 2-process gloo DDP, ONNX export);
+first used on AWS by run `m6-v2-stem1-r3`. All defaults keep the earlier behaviour except the two
+guards, which are cheap and always on. Background: the research report "M6 steganalysis training
+best practices" (2026-12-21), top-5 item 1: select on a low-false-alarm metric, average the
+weights, recompute BatchNorm statistics, and guard against the batch-sibling shortcut.
+
+| Flag | Default | Effect |
+|---|---|---|
+| `--select-metric auc\|tpr_at_fpr_0.01\|tpr_at_fpr_0.001` | `auc` | Val metric (eval mode, as before) that picks `best.pt` and drives `--early-stop-patience`/`--early-stop-min-delta`. `tpr_at_fpr_X` = recall at false-alarm rate X (`recall_at_fpr_X` in the metrics); needs ≥ 1/X val covers, checked before training (v2-256: 39,951). A resume refuses a different metric. |
+| `--ema-decay D` | `0` (off) | Exponential moving average of the weights **and** of the floating-point BN buffers (running mean/var; `num_batches_tracked` copied), updated after every optimiser step, decay `min(D, (1+step)/(10+step))`. Validation, `best.pt`, test and ONNX export use the EMA weights; the raw weights keep training. Stored in `last.pt` (`ema`), so Spot resumes continue it. |
+| `--bn-recalib-batches N` | `0` (off) | PreciseBN before the final test/export: reset the BN statistics of the selected weights and recompute them as the plain average (`momentum=None`) over N batches of a fresh, individually shuffled training order (no augmentation, BN layers in train mode, dropout/drop path off, no weight update; DDP: averaged over ranks). Then val is scored again; the new statistics are kept unless val `--select-metric` drops (recorded in `metrics.json` → `bn_recalib`). |
+| `--sibling-guard K` | `2` (= `MAX_SIBLINGS`) | Every training batch's sibling statistics come from the sampler (`ShardStream`: per batch in the reader thread; multi-GPU: `m6_dist.batch_siblings` per global batch, vectorised). A batch with more than K versions of one cover stops the run at once (`SIBLING GUARD`, exit code 1, no relaunch). The epoch record logs `siblings`: `max`, `pairs_mean`, `shared_mean`, `batches`. |
+| `--bn-gap-samples N`, `--bn-gap-warn G` | `1024`, `0.05` | Per epoch, on a fixed val subset of whole cover groups in grouped order: AUC with BN batch statistics (train mode) minus AUC in eval mode (`train/m6_diag.py` modes b − a, raw training weights). Logged as `bn_gap` (`auc_eval`, `auc_bntrain_grouped`, `gap`); a gap above G prints a warning. A few seconds per epoch on the GPU; 0 = off. |
+| `--payload-head` | off | Second output on the same pooled features: estimated payload in bpnzAC (see below). |
+| `--payload-loss-weight W` | `0.2` | Weight of the payload loss next to the classification loss. |
+| `--payload-bins E1,E2` | `0.15,0.3` | bpnzAC edges of the bins small / medium / large used in the reports and the model card. |
+
+**EMA, not SWA.** Both average weights and both need correct BN statistics afterwards. SWA
+(stochastic weight averaging) averages checkpoints from a constant or cyclic learning-rate tail
+added after the main schedule, and its result exists only at the end. That fits neither our
+cosine schedule nor early stopping and per-epoch checkpoint selection, and it would add epochs. An
+EMA runs alongside the normal schedule, is available at every validation, and its checkpoint can
+be selected and early-stopped like any other; it costs one parameter copy on the GPU and one
+`_foreach_lerp_` per step. BN buffers: the EMA averages the running statistics too (as timm's
+`ModelEmaV3`), which is a reasonable approximation during training; `--bn-recalib-batches`
+replaces them with exact population statistics of the final weights before test and export
+(PreciseBN, Wu & Johnson 2021). Decay 0.999 averages over ≈ 1,000 steps (≈ 4 % of a v2-256 epoch
+at batch 64), so it smooths step noise without lagging the cosine schedule.
+
+**Payload head.** The shards have always carried each sample's payload (`payload`, float32,
+bpnzAC, 0 for covers; v2-256: J-UNIWARD and UERD 0.10–0.50, nsF5 0.05–0.30), so no dataset rebuild
+is needed. With `--payload-head` the network is `PayloadNet` (state-dict keys `net.*` for the
+timm model, `payload_head.*` for a zero-initialised linear layer on the pooled 1280-d features
+after dropout). It predicts payload/0.1 with a Huber loss (β = 1) on every sample (covers have
+target 0); total loss = cross-entropy + W × payload loss. The payload output is used for nothing
+else (not for selection or `p_stego`). Val/test metrics get a `payload` block: MAE overall, on
+covers (and the mean estimate on covers), on stego, per method and per true-payload bin;
+Spearman rank correlation of estimate and truth on stego, overall and per method (does it rank
+payload size?); share of stego samples estimated in the right bin and the bin confusion matrix.
+The ONNX model gets a third output `payload_bpnzac` `[N]` (≥ 0); the model card's `payload`
+section gives the bins, their quality on val/test and the note that estimates are unreliable at
+small payloads and should be shown as bins, not numbers. A checkpoint refuses to resume with a
+different `--payload-head` setting. `train/m6_diag.py` and `export/onnx_export.py --ckpt` read
+both kinds of checkpoint.
+
+Run `m6-v2-stem1-r3` (25 epochs, dataset v2-256, g7.4xlarge Spot; owner's per-run cap US$20, up
+to US$50 only while the val AUC trend can reach ≥ 0.90; project total US$100):
+
+```bash
+FDT_RUN_ID=m6-v2-stem1-r3 FDT_DATASET=v2-256 FDT_TRAIN_INSTANCE_TYPES=g7.4xlarge \
+  FDT_TRAIN_MAX_HOURS=30 FDT_EXTEND_CAP_HOURS=4 \
+  FDT_TRAIN_ARGS="--epochs 25 --batch-size 64 --amp bf16 --ckpt-minutes 10 --log-every 200 \
+  --stem-stride 1 --drop-path 0.1 --shuffle-shards 8 --early-stop-patience 4 \
+  --select-metric tpr_at_fpr_0.001 --ema-decay 0.999 --bn-recalib-batches 200 \
+  --payload-head --payload-loss-weight 0.2" aws/launch_train.sh
+```
+
+Tests: `tests/test_m6_long_run.py` (selection metric and its val-cover check, EMA of weights and
+BN buffers, PreciseBN = average of the batch statistics, sibling statistics = counting on the real
+order for both loaders, the guard stopping a run, the BN gap check leaving the model unchanged,
+payload head/loss/metrics, end to end with resume and ONNX `payload_bpnzac`, and 2-process DDP).
+
 ## Multi-GPU training (p5en.48xlarge)
 
 Status: 2026-12-18. Code tested locally (CPU, gloo, 2 processes); **not yet run on a

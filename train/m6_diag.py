@@ -138,7 +138,7 @@ def score(model, data, order, batch, tf, amp_dtype, bn_batch_stats: bool):
             idx = order[i : i + batch]
             x, _ = tf({k: data[k][idx] for k in ("y", "qt", "label")}, augment=False)
             with torch.autocast(tf.device.type, dtype=amp_dtype, enabled=amp_dtype is not None):
-                logits = model(x)
+                logits = m6.split_out(model(x))[0]
             lp = logits.float().log_softmax(1).cpu().numpy()
             if logp is None:
                 logp = np.zeros((n, lp.shape[1]), np.float32)
@@ -225,7 +225,8 @@ def run(args) -> int:
         margs = argparse.Namespace(model=cargs.get("model", args.model), pretrained=False,
                                    dropout=cargs.get("dropout", 0.0),
                                    drop_path=cargs.get("drop_path", 0.0),
-                                   stem_stride=cargs.get("stem_stride", args.stem_stride))
+                                   stem_stride=cargs.get("stem_stride", args.stem_stride),
+                                   payload_head=cargs.get("payload_head", False))
         model = m6.build_model(margs, len(mclasses))
         model.load_state_dict(m6d.strip_module(c["model"]))
         model = model.to(device).to(memory_format=torch.channels_last).eval()
