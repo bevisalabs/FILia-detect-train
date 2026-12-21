@@ -54,6 +54,10 @@ def test_pick_subset_whole_groups_fixed(ds):
     assert lab[:36].tolist() == [0, 1, 2, 3] * 9
     again, order2 = m6_diag.pick_subset(paths, 40, 8, 3, seed=5)
     assert np.array_equal(order, order2) and np.array_equal(data["y"], again["y"])
+    # few shards: the split size raises the groups taken per shard so n is reached
+    val = [ds / s["path"] for s in sh.shards_of(sh.load_index(ds), "val")]
+    assert len(m6_diag.pick_subset(val, 40, 8, 3, seed=5)[1]) == 24
+    assert len(m6_diag.pick_subset(val, 40, 8, 3, seed=5, total=40)[1]) == 40
 
 
 def test_bn_train_mode_leaves_buffers_and_dropout_alone(ds, tmp_path):

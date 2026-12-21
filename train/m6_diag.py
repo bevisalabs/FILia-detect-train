@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import itertools
 import json
+import math
 import random
 import time
 from pathlib import Path
@@ -69,9 +70,11 @@ def ckpt_label(spec: str) -> str:
     return Path(spec.rstrip("/")).stem
 
 
-def pick_subset(paths: list[Path], n: int, batch: int, groups_per_shard: int, seed: int):
+def pick_subset(paths: list[Path], n: int, batch: int, groups_per_shard: int, seed: int,
+                total: int = 0):
     """A fixed subset of whole cover groups: shards in a seeded order, up to ``groups_per_shard``
-    random groups from each, until ``n`` samples; trimmed to a multiple of ``batch`` (the last
+    random groups from each (more if ``total``, the split's size, says that many shards cannot
+    reach ``n``: n/total of each shard's groups plus 10 %), until ``n`` samples; trimmed to a multiple of ``batch`` (the last
     group may lose members). Returns the arrays and the grouped order (shard by shard, groups
     shuffled inside each shard, as ShardStream does in training)."""
     rng = random.Random(seed)
@@ -89,7 +92,10 @@ def pick_subset(paths: list[Path], n: int, batch: int, groups_per_shard: int, se
         bounds = np.sort(start).tolist() + [m]
         groups = [np.arange(a, b) for a, b in itertools.pairwise(bounds)]
         rng.shuffle(groups)
-        take = groups[:groups_per_shard]
+        k = groups_per_shard
+        if total > 0:
+            k = max(k, math.ceil(len(groups) * min(1.0, 1.1 * n / total)))
+        take = groups[:k]
         idx = np.concatenate(take)
         for k in parts:
             parts[k].append(d[k][idx])
@@ -196,7 +202,8 @@ def run(args) -> int:
     for k, split in enumerate(splits):
         paths = [args.data / s["path"] for s in sh.shards_of(index, split)]
         data, grouped = pick_subset(paths, args.eval_samples, args.batch_size,
-                                    args.eval_groups_per_shard, args.seed + k)
+                                    args.eval_groups_per_shard, args.seed + k,
+                                    total=int(index["splits"].get(split, 0)))
         shuffled = np.random.default_rng(args.seed + 100 + k).permutation(len(grouped))
         subsets[split] = (data, {True: grouped, False: shuffled})
         print(f"[diag] {split}: {len(grouped)} samples "

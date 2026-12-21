@@ -674,6 +674,25 @@ FDT_RUN_ID=diag-bn-v2 FDT_DATASET=v2-256 FDT_SKIP_BENCH=1 FDT_TRAIN_MAX_HOURS=1 
 Reading: b far above a and c on **train**, growing with the epochs → the network relies on its
 batch siblings; a high on train but low on val → ordinary overfitting.
 
+**Result 2026-12-21** (run `diag-bn-v2`, g7.4xlarge Spot, 9 min, ≈ US$0.09; checkpoints of
+`m6-v2-stem1-r1`; train subset 19,968, val 9,984 samples; results in
+`runs/m6-v2-stem1-r1/diag/`). AUC overall (class-weighted loss in brackets):
+
+| ckpt | split | a eval/grouped | b BN-train/grouped | c BN-train/shuffled | d eval/shuffled |
+|---|---|---|---|---|---|
+| epoch 1 (`best.pt`) | train | 0.640 (1.72) | **0.833** (0.86) | 0.639 (1.25) | 0.640 |
+| epoch 1 | val | 0.639 (1.75) | **0.828** (0.87) | 0.643 (1.25) | 0.639 |
+| epoch 3 (`last.pt`) | train | 0.581 (4.82) | **0.987** (0.34) | 0.618 (1.64) | 0.581 |
+| epoch 3 | val | 0.584 (4.99) | **0.988** (0.33) | 0.624 (1.65) | 0.584 |
+
+**Confirmed: the network learns from its batch siblings through BatchNorm.** Only grouped batches
+with batch statistics (b) score high, on unseen val data as well as train, and the gap grows from
+epoch 1 to 3 (+0.19 → +0.41); the falling training loss is that shortcut (b's loss 0.34 ≈ the
+logged train loss). In eval mode train and val are equally poor (0.58), so it is not ordinary
+overfitting. The model compares each tile with its siblings in the batch, which a single image at
+scan time cannot provide. Fix in the trainer: shuffle samples individually across shards (no
+cover next to its stego in a batch), in ShardStream and `m6_dist.train_sequence`.
+
 ## Multi-GPU training (p5en.48xlarge)
 
 Status: 2026-12-18. Code tested locally (CPU, gloo, 2 processes); **not yet run on a
