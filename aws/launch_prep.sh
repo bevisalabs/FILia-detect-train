@@ -20,6 +20,7 @@ export FDT_RUN_ID="prep-${FDT_DATASET}"
 [[ "$FDT_DATASET" =~ ^[A-Za-z0-9._-]+$ ]] || die "FDT_DATASET may only contain [A-Za-z0-9._-]"
 if [[ "${FDT_DRY_RUN:-0}" == 1 ]]; then
   log "dry run: region ${AWS_REGION}, run ${FDT_RUN_ID}, dataset ${FDT_DATASET}, tile ${FDT_TILE:-256}, methods ${FDT_METHODS:-}"
+  log "covers: ${FDT_TILES_PER_IMAGE:-1} tile(s)/photo, QF ${FDT_QFS:-75,90,95}, double-compressed share ${FDT_DOUBLE_SHARE:-0} (QF1 ${FDT_QF1S:-as QF})"
   log "types: ${FDT_PREP_INSTANCE_TYPES}; market ${FDT_PREP_MARKET:-spot}; max ${FDT_PREP_MAX_HOURS:-8} h (+ up to ${FDT_EXTEND_CAP_HOURS:-6} h via aws/control.sh extend); root ${FDT_PREP_ROOT_GB:-300} GB"
   if [[ -n "${FDT_SELFTEST_MINUTES:-}" ]]; then log "job: self-test, idles ${FDT_SELFTEST_MINUTES} min, uploads no dataset"
   elif [[ -n "${FDT_SYNTHETIC:-}" ]]; then log "job: ${FDT_SYNTHETIC} synthetic covers"
@@ -47,4 +48,4 @@ launch_and_watch prep "$FDT_PREP_AMI_SSM" "${FDT_PREP_ROOT_GB:-300}" "${FDT_PREP
   "$AWS_DIR/bootstrap-prep.sh" "${S3_BASE}/datasets/${FDT_DATASET}/dataset.json" \
   "$FDT_PREP_INSTANCE_TYPES" "${FDT_PREP_MARKET:-spot}" \
   FDT_BUCKET FDT_PREFIX FDT_DATASET FDT_RUN_ID FDT_CODE_URI FDT_UV_VERSION FDT_MANIFESTS FDT_OI_TRAIN_N \
-  FDT_SYNTHETIC FDT_SELFTEST_MINUTES FDT_TILE FDT_TILES_PER_IMAGE FDT_METHODS FDT_EVAL_ONLY_FAMILIES AWS_REGION AWS_DEFAULT_REGION
+  FDT_SYNTHETIC FDT_SELFTEST_MINUTES FDT_TILE FDT_TILES_PER_IMAGE FDT_QFS FDT_DOUBLE_SHARE FDT_QF1S FDT_MAX_TILE_OVERLAP FDT_METHODS FDT_EVAL_ONLY_FAMILIES AWS_REGION AWS_DEFAULT_REGION
