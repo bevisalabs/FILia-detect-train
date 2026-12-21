@@ -17,7 +17,7 @@ inside FILia. How that is tested is in [`CPU-INFERENCE-TEST-PLAN.md`](CPU-INFERE
 |---|---|---|
 | Region | **eu-north-1 (Stockholm)** | Cheapest of the regions checked. On 2026-12-17 its on-demand prices were 15% below Frankfurt and only 6% above us-east-1, and its GPU Spot prices were 46–63% below on-demand in every zone (Frankfurt's ranged more widely, us-east-1's were only 4–32% off). g5, g6, g6e and c7a are all offered there. |
 | GPU instance | **g5.xlarge** (1× A10G 24 GB, 4 vCPU, 16 GiB), **Spot**, falling back to g6.xlarge. Switch with `FDT_PROFILE=cheap\|default\|fast` ([Choosing the instance type](#choosing-the-instance-type)) | EfficientNet-B0 training is limited by memory bandwidth. The A10G (600 GB/s) finishes a run in about 60% of the L4's (300 GB/s) time. In Stockholm a g6.xlarge Spot run costs about the same as a g5.xlarge one, but takes 7 h instead of 4 h. The cheapest size is enough because the GPU box does no data preparation. |
-| Prep instance | **c7a.16xlarge Spot** (64 physical cores), or a laptop for 256² datasets | Stego embedding is the only heavy CPU step. About 1 h on 64 cores for 100k covers at 512², for about US$1. |
+| Prep instance | **c7a.16xlarge Spot** (64 physical cores), or a laptop for 256² datasets | Stego embedding is the only heavy CPU step: ≈ 330 covers/s at 256² (all 3 methods), so ≈ 5 min for 100k covers, ≈ 20 min for 400k ([Prep throughput](#prep-throughput-stego)). |
 | Cost per M6 run (256² tiles, 25 epochs, 100k covers × 4 classes) | **≈ US$2.5–2.6 Spot (€2.4)**, ≈ US$4.4 on-demand | ≈ 4.1 GPU-h *(estimate)* |
 | Tuning campaign (5–10 runs at 256² + 1 final run at 512², prep, storage) | **≈ US$25–40 Spot (€23–38)**, ≈ US$44–70 on-demand | Details below |
 
@@ -139,7 +139,10 @@ uv run python -I -m train.m6_jpeg_stego --data /tmp/fdt/datasets/smoke --run-dir
 
    The launchers ship the *committed* code (`git archive HEAD`), so commit manifests before launching.
 
-2. **Run prep on a CPU Spot instance** (or locally: `FDT_BUCKET=... prep/run_prep.sh`):
+2. **Run prep on a CPU Spot instance** (or locally: `FDT_BUCKET=... prep/run_prep.sh`), after
+   the benchmark of the same commit and type
+   ([Benchmark before every full run](#benchmark-before-every-full-run); the launcher refuses
+   otherwise):
 
    ```bash
    FDT_DATASET=v1-256 FDT_TILE=256 FDT_MANIFESTS=data/covers-openimages-100k.toml aws/launch_prep.sh
@@ -149,6 +152,69 @@ uv run python -I -m train.m6_jpeg_stego --data /tmp/fdt/datasets/smoke --run-dir
    builds tiles, embeds stego on all cores and writes shards. It uploads them to
    `s3://$FDT_BUCKET/$FDT_PREFIX/datasets/v1-256/` and terminates. Datasets are immutable: a new
    setting needs a new `FDT_DATASET`.
+
+#### Benchmark before every full run
+
+Owner rule of 2026-12-21 (binding: [AGENT-TRAINING-INSTRUCTIONS.md §0, rule 10](AGENT-TRAINING-INSTRUCTIONS.md#0-rules-that-always-apply)):
+the prep run `prep-v2-256` spent hours at a ninth of the possible speed, which a 10-minute
+benchmark would have shown. So every full run is preceded by a short benchmark on the **same
+instance type, commit and settings**, and the launchers enforce it:
+
+| | Benchmark | Writes | Judged on |
+|---|---|---|---|
+| prep | `FDT_STEGO_BENCH=N` (first N covers of the first manifest; variant `malloc` = the real settings) | `bench/prep/<type>/<commit>.json` | covers/s; system time ≤ 20 %; ≥ 70 % busy of the CPUs the step uses |
+| train | `FDT_BENCH=1` (configured `FDT_TRAIN_ARGS` + `--epochs 1 --max-steps 600 --log-every 100 --no-export`), or any `--max-steps` ≤ 2000 | `bench/train/<type>/<commit>.json` | img/s (median of the second half); GPU utilisation ≥ 70 %; system time ≤ 20 % |
+
+A record has `verdict` `ok` or `investigate` with the reasons (`fdtlib/benchrec.py`). Without a
+record with verdict `ok` for the shipped commit (`git rev-parse --short=12 HEAD`), at most
+`FDT_BENCH_MAX_AGE_DAYS` (7) days old, `aws/launch_prep.sh` and `aws/launch_train.sh` stop before
+launching anything; with records for only some of the configured types they launch only on
+those, and they print each record's numbers (`aws/bench_check.py`). A new commit needs a new
+benchmark. Dry runs show what the gate needs; dry runs, self-tests, synthetic smoke runs and the
+benchmarks are exempt. `FDT_SKIP_BENCH=1` bypasses it with a loud warning: **owner's explicit OK
+only**.
+
+#### Prep throughput (stego)
+
+Measured on 2026-12-21 with `FDT_STEGO_BENCH` (below), 12,000 real Open Images covers at 256²,
+J-UNIWARD + UERD + nsF5 per cover, every variant byte-identical (same SHA-256 over all files):
+
+| c7a.16xlarge (64 cores) | covers/s | CPU busy | of which system |
+|---|---|---|---|
+| before (64 workers, glibc defaults) | 37 | 98 % | 89 % |
+| heap tuning, 64 workers | 239 | 98 % | 1 % |
+| heap tuning, 48 / **40 (default)** / 32 / 24 workers | 310 / **333** / 327 / 287 | 74 / 62 / 50 / 38 % | ≈ 1 % |
+| verification run, final code: before / 40 / 32 workers | 36.9 / **330** / 308 | 99 / 62 / 48 % | 90 / 1 / 1 % |
+| c6i.16xlarge: before / tuned 64 / 40 / 32 workers | 41 / 67 / 73 / 77 | 98 / 99 / 62 / 50 % | 78 / 0.5 / 0.4 / 0.3 % |
+
+- **Cause of the old slowness:** conseal's payload search allocates and frees ~1.5 MB numpy
+  arrays hundreds of times per cover. With glibc's default heap settings each one was a fresh
+  `mmap` that the kernel had to fault in and zero (≈ 110,000 page faults per cover), and 64
+  processes doing that fight over kernel locks: 89 % of the CPU time went to the kernel.
+  On AMD (c7a) CloudWatch showed only 25–37 % `CPUUtilization` meanwhile, most likely because vCPUs spinning on
+  those kernel locks are parked by the hypervisor (inside the instance `/proc/stat` showed 98 %
+  busy, no idle, all 64 CPUs usable); on Intel (c6i) the same run showed 98 % in CloudWatch.
+  `prep/stego.py` now sets the heap thresholds with `mallopt` in every worker
+  (`FDT_STEGO_MALLOPT=0` switches it off for comparisons).
+- **Why 5/8 of the CPUs:** with the tuning the step is limited by memory bandwidth and shared
+  cache, not cores. More than ~40 workers on c7a make every cover slower (0.26 CPU-s per cover
+  at 64 workers vs 0.12 at 40), so the default is 5/8 of the CPUs (40 of 64; fastest on c7a,
+  5 % behind 32 on c6i); `FDT_STEGO_WORKERS` overrides. The stego log line also prints how many
+  CPUs the process may use and its cgroup quota (64 of 64, none, on the prep instance).
+  Low CPU use in the heartbeat during stego is therefore expected now.
+- **Benchmark it yourself** (≈ 10 min, ≈ US$0.15 on c7a Spot; uploads
+  `logs/stego-bench-<time>/bench.md` and `bench.json`, builds no dataset):
+
+  ```bash
+  FDT_STEGO_BENCH=12000 FDT_STEGO_BENCH_VARIANTS=baseline-w1,malloc,malloc-w0.625 \
+    FDT_DATASET=stego-bench-5 FDT_MANIFESTS=data/covers-openimages-train-100000.toml \
+    FDT_PREP_INSTANCE_TYPES=c7a.16xlarge FDT_PREP_ROOT_GB=40 FDT_PREP_MAX_HOURS=1 \
+    FDT_ONDEMAND_FALLBACK=0 aws/launch_prep.sh
+  ```
+
+  Variant names are documented in `prep/stego_bench.py` (`baseline`/`malloc`, `w<x>` workers as a
+  multiple of the CPUs, `c<n>` chunk size, `thp`, `1thread`). Huge pages for the heap (`thp`),
+  one BLAS thread and chunk size 1 made no difference.
 
 #### Dataset versions: v1-256 and v2-256
 
@@ -193,13 +259,13 @@ v1 for the same number of epochs; fewer epochs should be needed.
 
 ### 4. Train (GPU)
 
-1. **Benchmark first (about 15 min, under US$0.50).** This checks the driver, the quota and the
-   real throughput before you spend on a full run:
+1. **Benchmark first (about 15 min, under US$0.50; required, see
+   [Benchmark before every full run](#benchmark-before-every-full-run)).** This checks the driver,
+   the quota and the real throughput with the full run's settings before you spend on it:
 
    ```bash
-   FDT_RUN_ID=bench-g5 FDT_TRAIN_INSTANCE_TYPES=g5.xlarge \
-   FDT_TRAIN_ARGS="--epochs 1 --max-steps 600 --log-every 100 --no-export" aws/launch_train.sh
-   aws/results.sh bench-g5      # img_per_s is in train_log.jsonl
+   FDT_BENCH=1 FDT_RUN_ID=bench-g5 FDT_TRAIN_INSTANCE_TYPES=g5.xlarge aws/launch_train.sh
+   aws/results.sh bench-g5      # img_per_s is in train_log.jsonl; the record in bench/train/
    ```
 
    To compare several types, use the loop in
@@ -298,15 +364,17 @@ price history × time; on-demand from the table in `aws/common.sh`), whether por
 CloudWatch CPU and network (5-minute basic monitoring, lags a few minutes), and from the
 heartbeat: phase (`boot`, `setup`, `deps`, `prep`/`train`, `stopped`, `shutdown`), step
 (`3/5 stego …` for prep), last train record (epoch, step, loss, img/s) and last validation
-result, the shutdown deadline and extension, load, memory, disk, GPU utilisation, and the last 8
-log lines. A heartbeat older than 3 minutes is flagged as stale. Before there is a heartbeat it
+result, the shutdown deadline and extension, load, memory, disk, the CPU split since the last
+heartbeat (user/system/iowait/steal/idle from `/proc/stat`, as seen inside the instance) with the
+number of running (R) and blocked (D) processes, GPU utilisation, and the last 8 log lines. A heartbeat older than 3 minutes is flagged as stale. Before there is a heartbeat it
 shows the bootstrap lines of the serial console. It also warns when the SSH security group does
 not allow this machine's current IP.
 
 **Heartbeat** (`status/<run-id>/<instance-id>.json`, about 2 KB, one PUT a minute):
 `v, run_id, instance_id, role, type, az, market, time, boot, uptime_s, phase, final, deadline,
 base_deadline, extend_max_hours, extend_cap_hours, stop_requested, exit_code, ssh_host_keys,
-cpus, load, mem_used_pct, disk[{mount, used_pct, avail_gb}], gpu[{util_pct, mem_used_mb,
+cpus, load, cpu_pct{user, nice, system, idle, iowait, irq, softirq, steal}, procs{R, S, D, …},
+mem_used_pct, disk[{mount, used_pct, avail_gb}], gpu[{util_pct, mem_used_mb,
 mem_total_mb, temp_c}], step, train{epoch, step, loss, img_per_s}, val{epoch, auc, …}, log_tail[]`.
 
 **Control object** (`control/<run-id>.json`, written by `aws/control.sh`, reset to `run` by
@@ -424,7 +492,7 @@ FDT_DRY_RUN=1 FDT_PROFILE=fast aws/launch_train.sh   # print what would launch; 
 
 | Workload | Pick | Price (eu-north-1) | Why |
 |---|---|---|---|
-| (a) Data prep (stego embedding, shards) | **c7a.16xlarge Spot** (unchanged; fallback c7i/c6a/c6i.16xlarge) | on-demand US$3.52/h; Spot ≈ US$0.71–0.93/h (2026-12-17), band 5–10% | 64 physical cores (c7i has 32 cores / 64 threads). About 1 h for 100k covers at 256², so ≈ US$1. A 256² dataset can also be built on a laptop. |
+| (a) Data prep (stego embedding, shards) | **c7a.16xlarge Spot** (unchanged; fallback c7i/c6a/c6i.16xlarge) | on-demand US$3.52/h; Spot ≈ US$0.71–0.93/h (2026-12-17), band 5–10% | 64 physical cores (c7i has 32 cores / 64 threads). Stego ≈ 330 covers/s at 256² (measured 2026-12-21); c6i.16xlarge only ≈ 77/s, so it is a fallback, not a saving. A 256² dataset can also be built on a laptop. |
 | (b) M6 CNN, GPU | **g5.xlarge Spot** (`default`); cheaper: `cheap`; faster: `fast` | see the tables below | Lowest or near-lowest cost per run in every market, and ≈ 4 h. |
 | (c) M1 / M3 (logistic regression, LightGBM) | **no extra instance**: a laptop, or `FDT_EXTRA_MODELS="m1_names m3_structure"` on the M6 box | a few cents on the GPU box | Demos run in 33 s and 4 s on 4 vCPU. If they ever need a box of their own: c7a.xlarge (US$0.22/h on-demand). |
 | (d) CPU inference benchmarks ([test plan](CPU-INFERENCE-TEST-PLAN.md)) | **c7i.xlarge on-demand** (R2, x86 with AVX-512), **c7g.xlarge on-demand** (R3, ARM64) | US$0.191/h and US$0.155/h | Same hardware every time, so numbers are reproducible. On-demand, because a Spot interruption in a timing run costs more in time than it saves; an hour costs US$0.2. |
@@ -811,7 +879,7 @@ stop the run. A run interrupted that way resumes from its checkpoint if relaunch
 | 5 runs at 256² | $12.7–12.9 (€12) | $22 (€20) |
 | 10 runs at 256² | $25.4–25.8 (€24) | $44 (€41) |
 | + 1 final run at 512² | + $10 | + $17 |
-| + prep: c7a.16xlarge, about 1 h for 256², about 1.5 h for 512² (100k covers) | + $1–2 | + $4–7 |
+| + prep: c7a.16xlarge, well under 1 h for 100k covers (stego ≈ 5 min at 256²; download, tiles, shards, upload dominate) | + $0.5–1 | + $2–4 |
 | + S3, about 55 GB for 1–2 months | + $1.3–3 | + $1.3–3 |
 | **Total, a realistic tuning campaign (5–10 runs + final)** | **≈ US$25–40 (€23–38)** | **≈ US$44–70 (€41–66)** |
 
@@ -857,7 +925,7 @@ For comparison, p4d and p5 are overkill:
 | What | Result |
 |---|---|
 | Prep, 64 real Open Images covers, 256² | fetch + tiles + 192 stego + shards in 10 s; stego ≈ 0.44 CPU-s per cover for all 3 methods |
-| Prep, the same covers at 512² | stego ≈ 1.3 CPU-s per cover → 100k covers ≈ 36 CPU-h ≈ 35 min on 64 cores |
+| Prep, the same covers at 512² | stego ≈ 1.3 CPU-s per cover → 100k covers ≈ 36 CPU-h ≈ 35 min on 64 cores (before the 2026-12-21 heap fix; see [Prep throughput](#prep-throughput-stego)) |
 | Shard size | ≈ 28 KB/sample at 256², ≈ 100 KB/sample at 512² (compressed int16 DCT) |
 | Trainer, CPU, 1 epoch, synthetic + real shards | runs end to end, checkpoint/stop/resume, ONNX export; onnxruntime vs PyTorch max abs diff 6e-8 |
 | M1 / M3 CPU demos | 33 s / 4 s on 4 vCPU |

@@ -14,6 +14,7 @@ import json
 import os
 import re
 import subprocess
+import time
 from pathlib import Path
 from unittest import mock
 
@@ -258,3 +259,110 @@ def test_console_host_keys_parsing(sh_env, tmp_path):
     assert r.stdout.split("\n")[:2] == ["ecdsa-sha2-nistp256 AAAAE2VjZHNh=",
                                         "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJBS"]
     assert "outside" not in r.stdout
+
+
+def test_heartbeat_cpu_split_and_proc_states(tmp_path):
+    split = agent.cpu_split([0] * 8, [60, 0, 30, 0, 0, 0, 0, 10])
+    assert split == {"user": 60.0, "nice": 0.0, "system": 30.0, "idle": 0.0, "iowait": 0.0,
+                     "irq": 0.0, "softirq": 0.0, "steal": 10.0}
+    assert agent.cpu_split([5] * 8, [5] * 8) == {}
+    for pid, st in (("1", "S"), ("22", "R"), ("23", "D"), ("24", "R")):
+        (tmp_path / pid).mkdir()
+        (tmp_path / pid / "stat").write_text(f"{pid} (python3 -m x) {st} 1 2 3\n")
+    (tmp_path / "self").mkdir()
+    assert agent.proc_states(tmp_path) == {"S": 1, "R": 2, "D": 1}
+    assert "cpu_pct" in (agent.system() | agent.system())  # second sample has a delta
+
+
+# ------------------------------------------------------------------ benchmark gate (owner rule 2026-12-21)
+SHA = "0123456789ab"
+
+
+def _record(role="prep", itype="c7a.16xlarge", commit=SHA, verdict="ok", age_days=0.0):
+    t = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - age_days * 86400))
+    return {"v": 1, "role": role, "instance_type": itype, "commit": commit, "time": t,
+            "verdict": verdict, "reasons": [] if verdict == "ok" else ["system time 89% > 20%"],
+            "throughput": {"covers_per_s": 330.3}, "cpu_pct": {"user": 61.0, "system": 1.0}}
+
+
+@pytest.fixture
+def gate_env(sh_env, tmp_path):
+    """aws stub serving s3://b/p/<key> from tmp_path/s3/<key>; git stub with a fixed commit."""
+    s3 = tmp_path / "s3"
+    s3.mkdir()
+    stub = Path(sh_env["PATH"].split(":")[0])
+    (stub / "aws").write_text(
+        "#!/bin/sh\n[ \"$1 $2\" = \"s3 cp\" ] || exit 99\nshift 2\n"
+        "[ \"$1\" = --only-show-errors ] && shift\n"
+        f"src=\"{s3}/${{1#s3://b/p/}}\"\n[ -f \"$src\" ] || exit 1\ncp \"$src\" \"$2\"\n")
+    (stub / "git").write_text(f"#!/bin/sh\necho {SHA}\n")
+    (stub / "git").chmod(0o755)
+    env = {**sh_env}
+    env.pop("FDT_DRY_RUN")
+
+    def put(role, itype, commit, rec):
+        p = s3 / "bench" / role / itype / f"{commit}.json"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(rec))
+
+    def gate(types="c7a.16xlarge c6i.16xlarge", extra=""):
+        return bash(f"""source aws/common.sh; S3_BASE=s3://b/p; {extra}
+            FDT_PREP_INSTANCE_TYPES="{types}"; require_bench prep FDT_PREP_INSTANCE_TYPES
+            echo "TYPES=$FDT_PREP_INSTANCE_TYPES" """, env)
+    return put, gate
+
+
+def test_bench_gate_found_narrows_to_benchmarked_types(gate_env):
+    put, gate = gate_env
+    put("prep", "c7a.16xlarge", SHA, _record())
+    r = gate()
+    assert r.returncode == 0, r.stderr
+    assert "TYPES=c7a.16xlarge\n" in r.stdout
+    assert "covers_per_s': 330.3" in r.stderr and "MISSING/NOT OK" in r.stderr  # c6i
+
+
+def test_bench_gate_missing(gate_env):
+    _, gate = gate_env
+    r = gate()
+    assert r.returncode != 0 and "run the benchmark first" in r.stderr
+
+
+def test_bench_gate_other_commit_type_old_or_bad(gate_env):
+    put, gate = gate_env
+    put("prep", "c7a.16xlarge", "fedcba987654", _record(commit="fedcba987654"))
+    assert gate().returncode != 0                                   # other commit
+    put("prep", "c7a.16xlarge", SHA, _record(itype="c6i.16xlarge"))
+    assert gate("c7a.16xlarge").returncode != 0                     # record of another type
+    put("prep", "c6i.16xlarge", SHA, _record(itype="c6i.16xlarge", role="train"))
+    assert gate("c6i.16xlarge").returncode != 0                     # another role
+    put("prep", "c7a.16xlarge", SHA, _record(age_days=8))
+    r = gate("c7a.16xlarge")
+    assert r.returncode != 0 and "days old" in r.stderr
+    assert gate("c7a.16xlarge", "FDT_BENCH_MAX_AGE_DAYS=10").returncode == 0
+    put("prep", "c7a.16xlarge", SHA, _record(verdict="investigate"))
+    r = gate("c7a.16xlarge")
+    assert r.returncode != 0 and "system time 89%" in r.stderr
+
+
+def test_bench_gate_skip_warns_loudly(gate_env):
+    _, gate = gate_env
+    r = gate(extra="FDT_SKIP_BENCH=1")
+    assert r.returncode == 0 and "TYPES=c7a.16xlarge c6i.16xlarge" in r.stdout
+    assert "WARNING: FDT_SKIP_BENCH=1" in r.stderr and "explicit OK" in r.stderr
+
+
+@pytest.mark.parametrize("args,bench", [("--epochs 25", False), ("--max-steps 600 --x", True),
+                                        ("--epochs 1 --max-steps 600", True),
+                                        ("--max-steps 50000", False)])
+def test_is_train_bench(args, bench, sh_env):
+    r = bash(f"source aws/common.sh; FDT_TRAIN_ARGS='{args}'; is_train_bench", sh_env)
+    assert (r.returncode == 0) == bench
+
+
+def test_dry_runs_show_the_gate(sh_env):
+    r = bash("aws/launch_prep.sh", sh_env)
+    assert "benchmark gate: needs bench/prep/" in r.stderr
+    r = bash("FDT_STEGO_BENCH=100 aws/launch_prep.sh", sh_env)
+    assert "benchmark gate: exempt" in r.stderr
+    r = bash("FDT_BENCH=1 aws/launch_train.sh", sh_env)
+    assert "benchmark gate: exempt" in r.stderr and "--max-steps 600" in r.stderr

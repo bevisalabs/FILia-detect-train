@@ -156,6 +156,17 @@ else
 fi
 fdt_state "FDT_WORLD_SIZE=${NPROC}" "FDT_GPUS=${NGPU}"
 rm -f "${RUN_DIR}/INTERRUPTED"
+# Benchmark run (FDT_BENCH=1 or --max-steps <= 2000): sample GPU use and the CPU split for the
+# record a full run needs (fdtlib/benchrec.py, aws/bench_check.py)
+BENCH=0
+if [[ "${FDT_BENCH:-0}" == 1 ]] || { [[ " ${FDT_TRAIN_ARGS} " =~ \ --max-steps[=\ ]+([0-9]+)\  ]] \
+     && (( BASH_REMATCH[1] > 0 && BASH_REMATCH[1] <= 2000 )); }; then
+  BENCH=1
+  cpu0="$(head -n1 /proc/stat | cut -d' ' -f3-)"
+  nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits -l 5 \
+    > "${RUN_DIR}/gpu-util.txt" 2>/dev/null &
+  GPU_PID=$!
+fi
 set +e
 # shellcheck disable=SC2086  # FDT_TRAIN_ARGS is intentionally word-split
 uv run --frozen --no-sync "${launcher[@]}" \
@@ -166,6 +177,25 @@ set -e
 # torchrun reports any worker exit as 1; the trainer marks a checkpoint-and-stop itself
 [[ "$rc" != 0 && -f "${RUN_DIR}/INTERRUPTED" ]] && rc=3
 kill "$WATCH_PID" 2>/dev/null || true
+if [[ "$BENCH" == 1 ]]; then
+  cpu1="$(head -n1 /proc/stat | cut -d' ' -f3-)"
+  kill "$GPU_PID" 2>/dev/null || true
+  tok="$(curl -s -m 2 -X PUT http://169.254.169.254/latest/api/token \
+    -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' || true)"
+  itype="$(curl -s -m 2 -H "X-aws-ec2-metadata-token: ${tok}" \
+    http://169.254.169.254/latest/meta-data/instance-type || true)"
+  if [[ "$rc" == 0 && -n "${FDT_CODE_SHA:-}" && "$itype" =~ ^[a-z0-9]+\.[a-z0-9]+$ ]] \
+     && uv run --frozen --no-sync python -I -m fdtlib.benchrec train \
+          --train-log "${RUN_DIR}/train_log.jsonl" --gpu-samples "${RUN_DIR}/gpu-util.txt" \
+          --cpu0 "$cpu0" --cpu1 "$cpu1" --type "$itype" --commit "$FDT_CODE_SHA" \
+          --args "${FDT_TRAIN_ARGS} dataset=${FDT_DATASET} nproc=${NPROC}" --out "${RUN_DIR}/bench-record.json"; then
+    aws s3 cp --only-show-errors "${RUN_DIR}/bench-record.json" \
+      "${S3_BASE}/bench/train/${itype}/${FDT_CODE_SHA}.json" || true
+    log "benchmark record: bench/train/${itype}/${FDT_CODE_SHA}.json"
+  else
+    log "WARNING: no benchmark record written (needs exit code 0, FDT_CODE_SHA and the instance type)"
+  fi
+fi
 
 # ---------------------------------------------------------------- 5. optional CPU models (M1, M3)
 # They need no GPU; running them here just saves a separate session. Only after M6 finished

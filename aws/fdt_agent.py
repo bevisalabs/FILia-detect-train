@@ -280,8 +280,41 @@ def scheduled_shutdown() -> float | None:
 
 
 # ------------------------------------------------------------------ system state
+CPU_FIELDS = ("user", "nice", "system", "idle", "iowait", "irq", "softirq", "steal")
+_cpu_prev: list = []
+
+
+def cpu_split(prev: list[int], cur: list[int]) -> dict:
+    """% of CPU time per /proc/stat field between two samples (all CPUs together)."""
+    d = [max(b - a, 0) for a, b in zip(prev, cur, strict=False)]
+    tot = sum(d)
+    return {k: round(100 * v / tot, 1) for k, v in zip(CPU_FIELDS, d, strict=False)} if tot else {}
+
+
+def proc_states(proc: Path = Path("/proc")) -> dict:
+    """Number of processes per state (R running, D blocked in the kernel, S sleeping, ...)."""
+    out: dict[str, int] = {}
+    for p in proc.iterdir():
+        try:
+            st = (p / "stat").read_text().rsplit(")", 1)[1].split()[0] if p.name.isdigit() else ""
+        except (OSError, IndexError):
+            continue
+        if st:
+            out[st] = out.get(st, 0) + 1
+    return out
+
+
 def system() -> dict:
     out: dict = {"cpus": os.cpu_count(), "load": [round(x, 2) for x in os.getloadavg()]}
+    try:  # CPU split since the last heartbeat, and process states right now
+        with open("/proc/stat") as f:
+            cur = [int(x) for x in f.readline().split()[1:1 + len(CPU_FIELDS)]]
+        if _cpu_prev:
+            out["cpu_pct"] = cpu_split(_cpu_prev, cur)
+        _cpu_prev[:] = cur
+        out["procs"] = proc_states()
+    except (OSError, ValueError):
+        pass
     mem = {k: num(v.split()[0]) for k, v in
            (ln.split(":", 1) for ln in Path("/proc/meminfo").read_text().splitlines()
             if ln.startswith(("MemTotal:", "MemAvailable:")))}

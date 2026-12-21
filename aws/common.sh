@@ -56,6 +56,50 @@ upload_code() {
     rm -f "$tgz"
   fi
   CODE_URI="$key"
+  CODE_SHA="$sha"
+}
+
+# Benchmark gate (owner rule 2026-12-21, docs/AGENT-TRAINING-INSTRUCTIONS.md §0): a full run
+# starts only on instance types with a fresh benchmark record (verdict ok) for the shipped commit,
+# written by the benchmark mode (prep: FDT_STEGO_BENCH, train: FDT_BENCH=1) to
+# s3://.../bench/<role>/<type>/<commit>.json. Narrows the types variable to those types.
+# Args: role, name of the variable with the instance types. FDT_SKIP_BENCH=1: owner's explicit OK only.
+require_bench() {
+  local role="$1" var="$2" sha dir t ok
+  sha="$(git -C "$REPO_DIR" rev-parse --short=12 HEAD)"
+  if [[ "${FDT_SKIP_BENCH:-0}" == 1 ]]; then
+    log "!!!!!!!! WARNING: FDT_SKIP_BENCH=1 - full ${role} run WITHOUT a benchmark of commit ${sha} on ${!var}."
+    log "!!!!!!!! Allowed only with the owner's explicit OK (docs/AGENT-TRAINING-INSTRUCTIONS.md §0)."
+    return 0
+  fi
+  dir="$(mktemp -d)"
+  for t in ${!var}; do
+    aws s3 cp --only-show-errors "${S3_BASE}/bench/${role}/${t}/${sha}.json" "$dir/$t.json" >/dev/null 2>&1 || true
+  done
+  # shellcheck disable=SC2086  # the types list is word-split on purpose
+  if ! ok="$(python3 -I "$AWS_DIR/bench_check.py" --role "$role" --commit "$sha" --dir "$dir" \
+      --max-age-days "${FDT_BENCH_MAX_AGE_DAYS:-7}" ${!var})"; then
+    rm -rf "$dir"
+    die "no fresh benchmark with verdict ok for commit ${sha} on ${!var}: run the benchmark first (prep: FDT_STEGO_BENCH=..., train: FDT_BENCH=1; docs/AWS-TRAINING.md, 'Benchmark before every full run')"
+  fi
+  rm -rf "$dir"
+  if [[ "$ok" != "${!var}" ]]; then log "benchmark gate: launching only on the benchmarked types: ${ok}"; fi
+  printf -v "$var" '%s' "$ok"
+  export "${var?}"
+}
+
+# A training benchmark: FDT_BENCH=1, or FDT_TRAIN_ARGS with --max-steps of at most 2000
+is_train_bench() {
+  [[ "${FDT_BENCH:-0}" == 1 ]] && return 0
+  [[ " ${FDT_TRAIN_ARGS:-} " =~ \ --max-steps[=\ ]+([0-9]+)\  ]] && (( BASH_REMATCH[1] > 0 && BASH_REMATCH[1] <= 2000 ))
+}
+
+# IMDSv2 instance type, for the benchmark record written on the instance
+imds_instance_type() {
+  local tok
+  tok="$(curl -s -m 2 -X PUT http://169.254.169.254/latest/api/token \
+    -H 'X-aws-ec2-metadata-token-ttl-seconds: 60')" || return 1
+  curl -s -m 2 -H "X-aws-ec2-metadata-token: $tok" http://169.254.169.254/latest/meta-data/instance-type
 }
 
 resolve_ami() {  # $1 = SSM parameter name
