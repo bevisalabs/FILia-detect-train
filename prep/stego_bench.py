@@ -27,10 +27,11 @@ from fdtlib import jsonl
 
 CPU_FIELDS = ("user", "nice", "system", "idle", "iowait", "irq", "softirq", "steal")
 # A variant name is "baseline" (FDT_STEGO_MALLOPT=0) or "malloc" (the default tuning), then
-# optional parts joined by "-": w<x> workers = x times the CPU count (default 1), c<n> chunk size
+# optional parts joined by "-": w<x> workers = x times the CPU count (default: prep.stego's
+# default, half the CPUs), c<n> chunk size
 # (default 8), thp (glibc.malloc.hugetlb=1: transparent huge pages for the heap), 1thread
 # (OMP/OpenBLAS/MKL threads = 1). Example: malloc-w0.5-thp.
-DEFAULT_VARIANTS = "baseline,malloc,malloc-w0.75,malloc-w0.5,malloc-thp,malloc-w0.5-thp"
+DEFAULT_VARIANTS = "baseline-w1,malloc-w1,malloc"
 
 
 def parse_variant(name: str, cpus: int) -> tuple[dict, int, int]:
@@ -39,7 +40,7 @@ def parse_variant(name: str, cpus: int) -> tuple[dict, int, int]:
     if base not in ("baseline", "malloc"):
         raise ValueError(f"{name}: must start with baseline or malloc")
     env = {"FDT_STEGO_MALLOPT": "0" if base == "baseline" else "1"}
-    mul, chunk = 1.0, 8
+    mul, chunk = None, 8
     for part in parts:
         if part == "thp":
             env["GLIBC_TUNABLES"] = "glibc.malloc.hugetlb=1"
@@ -51,6 +52,9 @@ def parse_variant(name: str, cpus: int) -> tuple[dict, int, int]:
             chunk = int(part[1:])
         else:
             raise ValueError(f"{name}: unknown part {part!r}")
+    if mul is None:
+        from prep.stego import default_workers
+        return env, default_workers(), chunk
     return env, max(1, round(cpus * mul)), chunk
 
 

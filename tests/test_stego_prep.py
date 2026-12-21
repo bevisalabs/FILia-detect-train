@@ -45,6 +45,15 @@ def _run(work: Path, mallopt: str, workers: int, chunk: int) -> str:
     return stego_bench.tree_sha256(work / "stego")
 
 
+def test_default_workers(monkeypatch):
+    monkeypatch.delenv("FDT_STEGO_WORKERS", raising=False)
+    assert stego.default_workers() == max(1, (os.cpu_count() or 2) // 2)
+    monkeypatch.setenv("FDT_STEGO_WORKERS", "7")
+    assert stego.default_workers() == 7
+    monkeypatch.setenv("FDT_STEGO_WORKERS", "0")
+    assert stego.default_workers() == max(1, (os.cpu_count() or 2) // 2)
+
+
 def test_tune_malloc_switch(monkeypatch):
     monkeypatch.setenv("FDT_STEGO_MALLOPT", "0")
     assert stego.tune_malloc() is False
@@ -64,7 +73,8 @@ def test_output_identical_with_and_without_tuning(work):
 
 
 def test_bench_variants():
-    assert stego_bench.parse_variant("baseline", 64) == ({"FDT_STEGO_MALLOPT": "0"}, 64, 8)
+    assert stego_bench.parse_variant("baseline-w1", 64) == ({"FDT_STEGO_MALLOPT": "0"}, 64, 8)
+    assert stego_bench.parse_variant("malloc", 64)[1] == stego.default_workers()
     env, w, c = stego_bench.parse_variant("malloc-w0.5-c1-thp", 64)
     assert (w, c, env["FDT_STEGO_MALLOPT"], env["GLIBC_TUNABLES"]) == (32, 1, "1",
                                                                       "glibc.malloc.hugetlb=1")

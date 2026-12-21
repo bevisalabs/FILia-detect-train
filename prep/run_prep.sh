@@ -24,6 +24,7 @@
 #   FDT_BUCKET / FDT_PREFIX  if FDT_BUCKET is set, upload the dataset to
 #                   s3://$FDT_BUCKET/$FDT_PREFIX/datasets/$FDT_DATASET/
 #   FDT_SHUTDOWN=1  power off at the end (used on the prep instance)
+#   FDT_STEGO_WORKERS  stego processes (default: half the CPUs, the fastest measured; prep/stego.py)
 #   FDT_STEGO_BENCH N -> benchmark only: covers from the first N items of the first manifest
 #                   (no raw backup), then prep.stego_bench runs the stego step once per variant
 #                   (FDT_STEGO_BENCH_VARIANTS, see prep/stego_bench.py) and uploads bench.json/.md

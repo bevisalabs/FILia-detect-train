@@ -13,6 +13,11 @@ and zero, so ~40 % of the time went to page faults and 64 processes contended in
 ``tune_malloc`` keeps those blocks in the heap (FDT_STEGO_MALLOPT=0 turns it off, for benchmarks);
 the output is byte-identical either way.
 
+Workers: with the tuning the step is limited by memory bandwidth and shared cache, not by cores.
+On c7a.16xlarge (64 cores) 32-40 workers embed ~330 covers/s, 64 workers only ~240; on
+c6i.16xlarge 32 workers are also the fastest. Hence the default of half the CPUs
+(FDT_STEGO_WORKERS or --workers to override).
+
     uv run --group prep python -I -m prep.stego --work /data/work --methods juniward,uerd,nsf5
 """
 
@@ -66,6 +71,21 @@ def tune_malloc() -> bool:
     return all(mallopt(k, v) == 1 for k, v in ((_M_MMAP_THRESHOLD, 32 << 20),
                                                (_M_TRIM_THRESHOLD, 1 << 30),
                                                (_M_TOP_PAD, 64 << 20)))
+
+
+def default_workers() -> int:
+    """FDT_STEGO_WORKERS, else half the CPUs (measured fastest, see the module docstring)."""
+    env = os.environ.get("FDT_STEGO_WORKERS", "")
+    return int(env) if env.isdigit() and int(env) > 0 else max(1, (os.cpu_count() or 2) // 2)
+
+
+def _cpu_max() -> str:
+    """cgroup v2 CPU quota of this process ("max 100000" = no limit), or "?"."""
+    try:
+        rel = Path("/proc/self/cgroup").read_text().split("::", 1)[1].strip()
+        return Path("/sys/fs/cgroup", rel.lstrip("/"), "cpu.max").read_text().strip()
+    except (OSError, IndexError):
+        return "?"
 
 
 def _nzac(y: np.ndarray) -> int:
@@ -135,7 +155,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--payload", action="append", default=[],
                     help="override range, e.g. juniward=0.2:0.4 (repeatable)")
     ap.add_argument("--seed", type=int, default=1)
-    ap.add_argument("--workers", type=int, default=os.cpu_count())
+    ap.add_argument("--workers", type=int, default=default_workers(),
+                    help="default: FDT_STEGO_WORKERS, else half the CPUs")
     ap.add_argument("--chunksize", type=int, default=8, help="covers per task sent to a worker")
     args = ap.parse_args(argv)
 
@@ -156,7 +177,8 @@ def main(argv: list[str] | None = None) -> int:
     skipped = 0
     tuned = tune_malloc()  # inherited by forked workers; the initializer covers spawn/forkserver
     print(f"stego: {len(jobs)} covers, {args.workers} workers, chunksize {args.chunksize}, "
-          f"malloc tuning {'on' if tuned else 'off'}", file=sys.stderr)
+          f"malloc tuning {'on' if tuned else 'off'}, {len(os.sched_getaffinity(0))} of "
+          f"{os.cpu_count()} CPUs usable, cgroup cpu.max {_cpu_max()}", file=sys.stderr)
     with Pool(args.workers, initializer=tune_malloc) as pool:
         for i, res in enumerate(pool.imap_unordered(embed, jobs, chunksize=args.chunksize), 1):
             if res is None:
