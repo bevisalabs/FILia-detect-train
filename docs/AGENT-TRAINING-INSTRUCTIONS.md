@@ -151,7 +151,8 @@ If this fails, fix nothing in the training code on your own; report the error (�
      nohup aws/launch_prep.sh > /tmp/fdt-prep.log 2>&1 &
    ```
 
-   Expected: ≈ 1 h on a c7a.16xlarge Spot (≈ US$0.7–0.9/h). Done when
+   Expected: well under 1 h on a c7a.16xlarge Spot (≈ US$0.7–0.9/h); stego runs at ≈ 330
+   covers/s on half the cores, so a low CPU figure during step 3 is normal. Done when
    `aws s3 ls s3://$FDT_BUCKET/filia-detect/datasets/v1-256/dataset.json` exists. Datasets are
    immutable: a changed setting needs a new `FDT_DATASET` name.
 
