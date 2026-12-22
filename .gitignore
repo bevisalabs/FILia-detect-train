@@ -33,3 +33,6 @@ model_card.json
 aws/config.env
 .env
 *.pem
+
+# Rust helper build output
+tools/steghide-seed/target/
