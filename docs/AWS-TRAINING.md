@@ -54,9 +54,12 @@ smaller GPU brings that down by roughly 5×.
   - `aws/cleanup.sh` lists anything still running.
 - **Same region for everything.** S3 → EC2 in the same region is free. A cross-region bucket is
   refused by `aws/setup_account.sh`.
-- **Licences.** Default manifests are `ship_ok = true` (CC BY 2.0 Open Images, own photos). Put
-  ALASKA2 and BOSSbase into `FDT_EVAL_ONLY_FAMILIES` so they land in `test` only.
-  `dataset.json` records `ship_ok` and the licences, and every model card carries them.
+- **Licences.** Default manifests are `ship_ok = true` (CC BY 2.0 Open Images, own photos).
+  ALASKA2, BOSSbase and other non-commercial data may be used for training too (a licence never
+  blocks training or testing, owner 23 Dec 2026); `FDT_EVAL_ONLY_FAMILIES` puts them into `test`
+  only when you want an evaluation-only use. `dataset.json` records `ship_ok` and the licences,
+  every model card carries them, and a `ship_ok = false` model is listed in FILia's
+  [HOSTED-SERVICE-LICENCES.md](https://github.com/bevisalabs/FILia/blob/dev/docs/HOSTED-SERVICE-LICENCES.md) (not for a hosted or paid service).
 
 ### Files
 
