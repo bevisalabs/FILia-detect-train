@@ -22,7 +22,8 @@ Do not start a separate architecture, test plan or to-do list in this repository
    `filia models bundle/install`.
 2. **Never redistribute third-party models or datasets.** Do not upload, re-host or commit
    pretrained weights, other projects' detectors, YARA sets or data. An entry goes into FILia's
-   `crates/filia-models/models.toml` only after its licence, source and SHA-256 were reviewed.
+   `crates/filia-models/models.toml` with its source, SHA-256 and licence recorded (rule 8: the
+   licence is a record, not a gate).
 3. **Models are optional and must earn their place.** Report every model against the rules-alone
    baseline at the release gate's false-alarm rate (1e-4). A model that does not beat the rules
    on real data does not ship. Never present demo or synthetic numbers as results.
@@ -31,8 +32,14 @@ Do not start a separate architecture, test plan or to-do list in this repository
    FILia's parsers or in FILia's sandbox (Linux only), and are never executed.
 6. Scope: media plus PDF and their containers. Office is out; audio is deferred; steganography
    is optional and off by default.
-7. Licence: AGPL-3.0-or-later. New dependencies must be permissive (MIT, BSD, Apache-2.0, at most
-   MPL-2.0) so dual licensing stays possible. Outside contributions need [CLA.md](CLA.md).
+7. Licence: AGPL-3.0-or-later. Permissive dependencies (MIT, BSD, Apache-2.0, MPL-2.0) are
+   preferred because they keep dual licensing simple. Outside contributions need [CLA.md](CLA.md).
+8. **Licences never block testing or integrating** (owner, 23 Dec 2026; FILia AGENTS rule 11).
+   Any tool, library, model, weight file or dataset (GPL, non-commercial, unlicensed, proprietary
+   freeware) may be used for training, evaluation and integration. Record its licence (manifest,
+   `ship_ok`, `versions.tsv`, model card) and, if it is a problem for a hosted or paid service,
+   add a row to FILia's [docs/HOSTED-SERVICE-LICENCES.md](https://github.com/bevisalabs/FILia/blob/dev/docs/HOSTED-SERVICE-LICENCES.md) in a FILia PR. No clean-room
+   rewrites because of a licence.
 
 ## Quick check
 

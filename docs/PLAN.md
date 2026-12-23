@@ -227,7 +227,7 @@ never needs internet access.
 | Our own models trained only on permissive + generated data (default builds of M1–M6) | us | compiled in or a release file, pinned SHA-256 |
 | Third-party models: local LLM (e.g. Qwen/Granite GGUF), Magika, pretrained backbones, other projects' detectors | **user** | bundle command |
 | Third-party YARA rule sets (`role = "yara-rules"`, same manifest fields) | **user** | bundle command |
-| "Full builds" trained on NC/ND/no-licence data (ALASKA2, BOSSbase, …) | **user** | they run this repo's prep + train scripts themselves on data they download; we publish scripts and manifests, never those weights |
+| "Full builds" trained on NC/ND/no-licence data (ALASKA2, BOSSbase, …) | us or the **user** | may be trained, tested and integrated (e.g. as a local bundle entry); listed in FILia's [HOSTED-SERVICE-LICENCES.md](https://github.com/bevisalabs/FILia/blob/dev/docs/HOSTED-SERVICE-LICENCES.md), never part of a hosted or paid service; whether we publish such weights is the owner's decision |
 | Training datasets | **user** (or us, for our own training) | `prep/fetch.py` downloads from the original URLs per manifest; data is never committed or re-hosted |
 
 **Flow (two machines, the scanner stays offline):**
@@ -266,13 +266,16 @@ filia models bundle [--only llm,magika] --out filia-models.tar
 - **Our training scripts follow the same rule.** Pretrained backbones (timm/Hugging Face) are
   downloaded by the user's training run, not by us; `aws/` and `prep/` only ever fetch from
   original sources listed in `data/*.toml`.
-- Pretrained ImageNet weights used to initialise M6: check the weight licence before shipping a
-  default build derived from them; if unclear, train the default build from scratch or let the
-  user produce it.
+- Pretrained ImageNet weights used to initialise M6 (timm `efficientnet_b0`, the default
+  `--pretrained`): allowed for training, testing and integration; listed in FILia's
+  [HOSTED-SERVICE-LICENCES.md](https://github.com/bevisalabs/FILia/blob/dev/docs/HOSTED-SERVICE-LICENCES.md) (ImageNet terms are non-commercial research; whether derived
+  weights inherit them is unsettled). For a hosted or paid service, train from scratch
+  (`--no-pretrained`) or get a legal opinion.
 - FILia has `filia models list | bundle | install` (FILia PR 8). The manifest lives in FILia at
-  `crates/filia-models/models.toml` and is compiled into the binary; it is empty until entries
-  pass review. **This repo owns the licence review**: an entry is added there only after its
-  licence, source and SHA-256 are checked here. Test a candidate list first with
+  `crates/filia-models/models.toml` and is compiled into the binary. **This repo records the
+  licence** of every entry together with its source and SHA-256; the licence is a record, never a
+  gate (non-commercial and unlicensed entries get `licence_class` and a row in FILia's
+  [HOSTED-SERVICE-LICENCES.md](https://github.com/bevisalabs/FILia/blob/dev/docs/HOSTED-SERVICE-LICENCES.md)). Test a candidate list first with
   `filia models bundle --manifest FILE`.
 - Roles FILia uses: `yara-rules` (.yar or a ZIP of them, run by yara-x), `type-detection`
   (Magika, next), and for our models e.g. `tree-model`.

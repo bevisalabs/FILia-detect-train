@@ -68,9 +68,11 @@ must stay silent on them, and it does at medium and above).
 ### Sources and licences
 
 Checked online on 2026-12-17 (the evidence is in `license_evidence` in `sources.toml`).
-Only generated content and openly licensed sources are enabled by default; anything with an
-unclear licence is off and says why. Turning a source on with `--include` is for a local
-evaluation on your own machine; never redistribute those files.
+Only generated content and openly licensed sources are enabled by default, so that the default
+corpus can be shared; anything with an unclear licence is off and says why. Turning a source on
+with `--include` is always allowed for testing (a licence never blocks testing, FILia AGENTS
+rule 11); never redistribute those files. They are listed in FILia's
+[HOSTED-SERVICE-LICENCES.md](https://github.com/bevisalabs/FILia/blob/dev/docs/HOSTED-SERVICE-LICENCES.md).
 
 | Source | Role | Files here | Licence | Default |
 |---|---|---:|---|---|
@@ -324,7 +326,8 @@ show ≤ 10 per 100k.
 `filia models bundle --manifest`): **0 detections, 0 false alarms**, and 2.3× the scan time.
 Malware-family signatures do not match crafted media attacks; this corpus has no real
 malware. Not decidable here: it needs the real-malware sources (off by default) and other rule
-sets (signature-base is DRL-1.1, YARA-Rules GPL-2.0: licence review first). ClamAV was not
+sets (signature-base is DRL-1.1, YARA-Rules GPL-2.0: both may be tested; listed in FILia's
+HOSTED-SERVICE-LICENCES.md). ClamAV was not
 run (not installed here); its results enter through `--engine clamav=…`.
 
 **Sandbox.** Not measurable yet: FILia has no stage 5. Its results enter through
