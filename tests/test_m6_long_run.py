@@ -286,7 +286,9 @@ def check_epoch_record(r: dict):
 
 
 def test_end_to_end_single_process_with_resume(ds, tmp_path):
-    import onnxruntime as ort
+    from fdtlib.ort import load
+
+    ort = load()
 
     run = tmp_path / "run"
     a = ["--data", str(ds), "--run-dir", str(run), "--batch-size", "8"] + COMMON + NEW

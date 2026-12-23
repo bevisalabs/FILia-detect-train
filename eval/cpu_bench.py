@@ -76,6 +76,9 @@ class _Calib:
 
 # --------------------------------------------------------------------------- variants
 def quantize(model: Path, mode: str, calib: np.ndarray | None, out_dir: Path) -> Path:
+    from fdtlib.ort import load
+
+    load()  # telemetry off before the quantization tools import onnxruntime
     from onnxruntime.quantization import QuantFormat, QuantType, quantize_dynamic, quantize_static
     from onnxruntime.quantization.shape_inference import quant_pre_process
 
@@ -98,8 +101,9 @@ def quantize(model: Path, mode: str, calib: np.ndarray | None, out_dir: Path) ->
 
 # --------------------------------------------------------------------------- measuring
 def session(path: Path, threads: int):
-    import onnxruntime as ort
+    from fdtlib.ort import load
 
+    ort = load()
     so = ort.SessionOptions()
     so.intra_op_num_threads = threads
     so.inter_op_num_threads = 1

@@ -97,7 +97,9 @@ def verify(path: Path, x: np.ndarray, ref) -> dict:
 
     onnx.checker.check_model(str(path))
     try:
-        import onnxruntime as ort
+        from fdtlib.ort import load
+
+        ort = load()
     except ImportError:
         return {"onnx_checker": "ok", "onnxruntime": "not installed"}
     if not isinstance(ref, dict):
