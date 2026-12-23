@@ -68,6 +68,10 @@ follow.
     commit needs a new benchmark. `FDT_SKIP_BENCH=1` bypasses the gate **only with the owner's
     explicit OK** for that run; say so in your report. Dry runs, self-tests, synthetic smoke runs
     and the benchmarks themselves are exempt.
+11. **No Windows tools** (owner, 23 Dec 2026; FILia AGENTS rule 12), not even under Wine or in a
+    Windows VM, for generating test data, preparing, training, evaluating or CI. Use Linux tools
+    and our own code; a Windows-only stego tool's output is produced by our own implementation of
+    its format.
 
 ## 1. Pre-flight checks (no cost)
 
