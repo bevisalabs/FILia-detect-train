@@ -1,8 +1,9 @@
 //! steghide-seed: find the Steghide seeds whose first embedded bits form a valid header.
 //!
-//! Clean-room implementation from the published description of Steghide 0.5.1's embedding
-//! (the 32-bit seed weakness, CVE-2021-27211) and the format as documented in
-//! docs/STEGO-EXTRACTION.md; no code from stegseek (GPL-2) or Steghide is used.
+//! Own implementation from the published description of Steghide 0.5.1's embedding (the
+//! 32-bit seed weakness, CVE-2021-27211) and the format as documented in
+//! docs/STEGO-EXTRACTION.md. stegseek (GPL-2.0) attacks the same weakness and may be used for
+//! comparison (licences never block, AGENTS rule 8).
 //!
 //! Steghide derives a 32-bit seed from the passphrase (MD5, the four 32-bit words XORed) and
 //! uses it for a linear congruential generator (A = 1367208549, C = 1) that drives a lazy
