@@ -16,6 +16,7 @@ analysis of suspicious file names and media content.
   (every feature is computed by FILia's own Rust code), joined with a corpus index
 - `eval/` – `matrix.py`: detection matrix per FILia component on the shared corpus (unique detections, false alarms per 100k, recall per family; see `docs/EVALUATION.md`); `engines.py`: ClamAV and sandbox results as extra engines; `cpu_bench.py`: CPU speed + quality of exported models, int8 variants, verdicts
 - `corpus/` – `sources.toml` (every corpus source: URL, pinned revision/SHA-256, licence, bad/clean, enabled or not) and `fetch.py`, which downloads them and writes the corpus index; `gen/` – seeded, harmless generators for the synthetic bad families
+- `eval/extract/` + `docs/STEGO-EXTRACTION.md` – prototype: attribute → extract → characterise → show for data hidden by real JPEG stego tools (jsteg keyless, Steghide seed-space search, built-in default keys; no password guessing), measured on ground truth, with the Rust port design for FILia; `tools/steghide-seed/` – the Rust seed-search helper
 - `docs/EVALUATION.md` – the shared evaluation corpus, licences, how to fetch it and run the matrix, first results
 - `tests/` – `uv run --group dev pytest` (no network)
 - `aws/` – setup, launch (Spot with on-demand fallback), results and cleanup scripts

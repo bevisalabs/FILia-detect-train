@@ -1,6 +1,6 @@
 """eval/stego_tools.py (real-tool evaluation stego) and prep.shards --allow-incomplete.
 
-The container round trip runs only when the image is built (docker build -t fdt-stego-gen:1
+The container round trip runs only when the image is built (docker build -t fdt-stego-gen:2
 tools/stego-gen); everything else needs only the prep group (jpeglib).
 """
 

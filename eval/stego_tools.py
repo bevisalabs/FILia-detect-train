@@ -13,12 +13,28 @@ Input (one per run; use two --out directories for both):
                   each image is computed exactly as prep.covers does (--prep-seed,
                   --eval-only-families), so only images whose tiles are in --splits are used.
 
-For every cover and tool: one message of random bytes, size = ratio x nzAC / 8 bytes, where
+For every cover and tool: one message (by default random bytes), size = ratio x nzAC / 8 bytes, where
 nzAC is the number of non-zero AC DCT coefficients of the cover (all components) and the ratio
 is drawn from --ratios (so ``payload`` is in bpnzAC, the unit prep.stego uses), plus a random
 passphrase where the tool takes one. Everything derives from (--seed, cover id, tool): a re-run
 gives the same messages and passphrases. Neither is stored; the index keeps the passphrase's
 SHA-256, the message length and the seed.
+
+Message kinds (--messages, one drawn per cover and tool; default ``random``, as before):
+``random`` bytes, plain ``text`` (UTF-8), a small ``png`` or ``zip`` file, and the same text
+encrypted: ``openssl`` (``openssl enc -aes-256-cbc -pbkdf2``, ``Salted__`` header), ``gpg``
+(symmetric OpenPGP, AES-256) and ``aes-raw`` (AES-256-CTR, no header at all). The encryption
+passphrases derive from the seed too and are never stored (only their SHA-256); the three
+encrypted kinds need the ``openssl``/``gpg`` programs on the host. gpg output is not
+reproducible (random salt and IV); the index keeps each message's SHA-256 (``payload_sha256``)
+so an extraction can be checked byte for byte without storing the message.
+
+Key modes (--key-modes, one drawn per cover and tool; default ``user``): ``user`` = a random
+passphrase; ``nokey`` = no user passphrase, i.e. the tool's built-in default (OutGuess
+"Default key", F5 "abc123", Steghide the empty passphrase; JPHide refuses an empty passphrase
+and jsteg has no key, so both keep their normal mode); ``noenc`` = Steghide with a passphrase
+but ``-e none`` (no encryption; other tools use ``user``). The effective mode is recorded as
+``key_mode``.
 
 Tools that decode and re-encode (OutGuess at QF 75, F5 at QF 80, jsteg at QF 75) get a
 **matched cover**: the same cover through the same decoder/encoder without a message, stored as
@@ -49,7 +65,7 @@ the crops can be packed into an evaluation-only dataset (test split only):
 
 Example (see docs/EVALUATION.md §9):
 
-    docker build -t fdt-stego-gen:1 tools/stego-gen
+    docker build -t fdt-stego-gen:2 tools/stego-gen
     uv run --group prep python -I -m eval.stego_tools --covers /data/work/v1-256 \\
         --out /data/eval/realtools-tiles
     uv run --group prep python -I -m eval.stego_tools --images /data/untrusted/raw \\
@@ -76,7 +92,17 @@ import numpy as np
 from fdtlib import jsonl
 from fdtlib import manifest as mf
 
-IMAGE = "fdt-stego-gen:1"
+IMAGE = "fdt-stego-gen:2"
+MESSAGE_KINDS = ("random", "text", "png", "zip", "openssl", "gpg", "aes-raw")
+KIND_EXT = {"random": "bin", "text": "txt", "png": "png", "zip": "zip", "openssl": "enc",
+            "gpg": "gpg", "aes-raw": "bin"}
+KEY_MODES = ("user", "nokey", "noenc")
+# key modes each tool supports besides "user" (see tools/stego-gen/stego-run)
+TOOL_KEY_MODES = {"steghide": {"nokey", "noenc"}, "outguess": {"nokey"}, "f5": {"nokey"},
+                  "jphide": set(), "jsteg": set()}
+WORDS = ("the", "meeting", "is", "at", "noon", "near", "station", "bring", "documents", "and",
+         "money", "der", "Schlüssel", "liegt", "unter", "Brücke", "morgen", "um", "acht", "Uhr",
+         "coordinates", "48.137", "11.575", "password", "account", "transfer", "über", "café")
 ALNUM = np.array(list("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"))
 
 
@@ -160,18 +186,123 @@ def load_images(raw: Path, splits: set[str], prep_seed: int, eval_only: set[str]
 # ----------------------------------------------------------------------------- planning
 
 
+def make_text(rng: np.random.Generator, nbytes: int) -> bytes:
+    """Plain UTF-8 text of at most nbytes bytes (whole characters), at least one byte."""
+    out, size = [], 0
+    while size < nbytes:
+        w = str(rng.choice(WORDS))
+        out.append(w)
+        size += len(w.encode()) + 1
+    b = (" ".join(out) + "\n").encode()[: max(1, nbytes)]
+    return b.decode("utf-8", "ignore").encode() or b"x"
+
+
+def make_png(rng: np.random.Generator, nbytes: int) -> bytes:
+    """A valid PNG of RGB noise, about nbytes long (noise does not compress)."""
+    import struct
+    import zlib
+
+    side = max(1, int((max(nbytes - 80, 3) / 3) ** 0.5))
+    rows = b"".join(b"\x00" + rng.bytes(3 * side) for _ in range(side))
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(
+            ">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", side, side, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b""))
+
+
+def make_zip(rng: np.random.Generator, nbytes: int) -> bytes:
+    """A ZIP (deflate) with one text member, about nbytes long."""
+    import io
+    import zipfile
+
+    buf = io.BytesIO()
+    text = make_text(rng, max(1, 3 * nbytes))  # text deflates to roughly a third
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        info = zipfile.ZipInfo("notes.txt", date_time=(2026, 1, 1, 0, 0, 0))
+        z.writestr(info, text, compress_type=zipfile.ZIP_DEFLATED)
+    return buf.getvalue()
+
+
+def _run_crypto(cmd: list[str], data: bytes, env_pw: str, stdin_pw: bool = False) -> bytes:
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as d:
+        src, dst = Path(d) / "in", Path(d) / "out"
+        src.write_bytes(data)
+        cmd = [c.replace("{in}", str(src)).replace("{out}", str(dst)).replace("{home}", d)
+               for c in cmd]
+        env = {**os.environ, "FDT_MSG_PW": env_pw}
+        subprocess.run(cmd, input=(env_pw + "\n").encode() if stdin_pw else None, env=env,
+                       check=True, capture_output=True, timeout=60)
+        return dst.read_bytes()
+
+
+def make_message(kind: str, rng: np.random.Generator, nbytes: int) -> tuple[bytes, str]:
+    """(message bytes, content passphrase or "") for one message kind."""
+    if kind == "random":
+        return rng.bytes(nbytes), ""
+    if kind == "text":
+        return make_text(rng, nbytes), ""
+    if kind == "png":
+        return make_png(rng, nbytes), ""
+    if kind == "zip":
+        return make_zip(rng, nbytes), ""
+    pw = "".join(rng.choice(ALNUM, 16))
+    if kind == "openssl":  # Salted__ + 8-byte salt + AES-256-CBC blocks
+        plain = make_text(rng, max(1, nbytes - 32))
+        salt = rng.bytes(8)
+        # with an explicit -S, OpenSSL >= 3 leaves the header out; write it as a run without
+        # -S does (`openssl enc -d` reads the salt from it)
+        ct = _run_crypto(["openssl", "enc", "-aes-256-cbc", "-pbkdf2", "-S", salt.hex(),
+                          "-pass", "env:FDT_MSG_PW", "-in", "{in}", "-out", "{out}"], plain, pw)
+        return (ct if ct.startswith(b"Salted__") else b"Salted__" + salt + ct), pw
+    if kind == "gpg":
+        plain = make_text(rng, max(1, nbytes - 60))
+        return _run_crypto(["gpg", "--batch", "--quiet", "--homedir", "{home}", "--pinentry-mode",
+                            "loopback", "--passphrase-fd", "0", "--symmetric", "--cipher-algo",
+                            "AES256", "--compress-algo", "none", "-o", "{out}", "{in}"],
+                           plain, pw, stdin_pw=True), pw
+    if kind == "aes-raw":  # ciphertext only: no header, no salt, no padding
+        plain = make_text(rng, nbytes)
+        key, iv = rng.bytes(32).hex(), rng.bytes(16).hex()
+        return _run_crypto(["openssl", "enc", "-aes-256-ctr", "-nosalt", "-K", key, "-iv", iv,
+                            "-in", "{in}", "-out", "{out}"], plain, ""), pw
+    raise ValueError(f"unknown message kind {kind!r}")
+
+
 def plan_cover(c: dict, tools: list[str], args) -> list[dict]:
-    """One plan per (cover, tool): message, passphrase, verification flag."""
+    """One plan per (cover, tool): message, passphrase, verification flag.
+
+    With the defaults (messages "random", key mode "user") the random draws are exactly those
+    of earlier versions, so old runs stay reproducible.
+    """
+    kinds = list(getattr(args, "messages", None) or ["random"])
+    modes = list(getattr(args, "key_modes", None) or ["user"])
     plans = []
     for t in tools:
         rng = _rng(args.seed, c["cover_id"], t)
         ratio = float(rng.choice(args.ratios))
         nbytes = max(1, int(ratio * c["nzac"] / 8))
-        payload = rng.bytes(nbytes)
+        kind = kinds[0] if len(kinds) == 1 else kinds[
+            int(_u(args.seed, c["cover_id"], t, "kind") * len(kinds))]
+        if kind == "random":
+            payload, msg_pw = rng.bytes(nbytes), ""
+        else:
+            payload, msg_pw = make_message(kind, _rng(args.seed, c["cover_id"], t, kind), nbytes)
         pw = "".join(rng.choice(ALNUM, 20)) if TOOLS[t].passphrase else ""
+        mode = modes[0] if len(modes) == 1 else modes[
+            int(_u(args.seed, c["cover_id"], t, "keymode") * len(modes))]
+        if mode != "user" and mode not in TOOL_KEY_MODES[t]:
+            mode = "user"
+        if mode == "nokey":
+            pw = ""
         plans.append({
             "tool": t, "ratio": ratio, "payload": payload, "passphrase": pw,
             "verify": _u(args.seed, c["cover_id"], t, "verify") < args.verify_fraction,
+            "kind": kind, "key_mode": mode, "message_passphrase": msg_pw,
         })
     return plans
 
@@ -217,19 +348,29 @@ def run_batch(batch: list[dict], args, out: Path, meta: dict) -> tuple[list, lis
                 "passphrase_sha256": hashlib.sha256(p["passphrase"].encode()).hexdigest()
                 if p["passphrase"] else None,
                 "seed": args.seed, "split": c["split"],
+                "message_kind": p.get("kind", "random"), "key_mode": p.get("key_mode", "user"),
+                "payload_sha256": hashlib.sha256(p["payload"]).hexdigest(),
+                "message_passphrase_sha256": hashlib.sha256(
+                    p["message_passphrase"].encode()).hexdigest()
+                if p.get("message_passphrase") else None,
             }
             if tool.colour_only and c["components"] == 1:
                 failures.append({**base, "action": "embed", "status": "unsupported_greyscale",
                                  "message": f"{t} refuses 1-component JPEGs"})
                 continue
             stem = f"{c['cover_id']}.{t}"
-            (job / f"{stem}.bin").write_bytes(p["payload"])
+            # the file name is what Steghide stores with the message
+            pay = f"{stem}.{KIND_EXT.get(p.get('kind', 'random'), 'bin')}"
+            (job / pay).write_bytes(p["payload"])
             pw = p["passphrase"] or "-"
+            mode = p.get("key_mode", "user")
+            emb = {"user": "embed", "nokey": "embed-nokey", "noenc": "embed-noenc"}[mode]
+            ext = "extract-nokey" if mode == "nokey" else "extract"
             if tool.reencodes:
                 lines.append(f"{stem}.c\tcover\t{t}\t{cin}\t/job/{stem}.cover.jpg\t-\t-")
-            lines.append(f"{stem}.e\tembed\t{t}\t{cin}\t/job/{stem}.jpg\t/job/{stem}.bin\t{pw}")
+            lines.append(f"{stem}.e\t{emb}\t{t}\t{cin}\t/job/{stem}.jpg\t/job/{pay}\t{pw}")
             if p["verify"]:
-                lines.append(f"{stem}.x\textract\t{t}\t/job/{stem}.jpg\t/job/{stem}.out\t-\t{pw}")
+                lines.append(f"{stem}.x\t{ext}\t{t}\t/job/{stem}.jpg\t/job/{stem}.out\t-\t{pw}")
             todo.append((c, p, base, stem))
     (job / "jobs.tsv").write_text("".join(x + "\n" for x in lines))
     if lines:
@@ -397,6 +538,8 @@ def summarise(stego: list[dict], failures: list[dict], tools: list[str]) -> dict
             "verify_mismatch": sum(f["status"] == "verify_mismatch" for f in bad),
             "ok_failed_by_ratio": {str(k): v for k, v in sorted(by_ratio.items())},
             "mean_embed_seconds": round(float(np.mean([s["seconds"] for s in ok])), 3) if ok else None,
+            "ok_by_kind": dict(Counter(s.get("message_kind", "random") for s in ok)),
+            "ok_by_key_mode": dict(Counter(s.get("key_mode", "user") for s in ok)),
         }
     return out
 
@@ -411,6 +554,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--eval-only-families", default="", help="as prep.covers (for --images)")
     ap.add_argument("--tools", default=",".join(TOOLS))
     ap.add_argument("--ratios", default=",".join(map(str, RATIOS)), help="bpnzAC values to draw from")
+    ap.add_argument("--messages", default="random",
+                    help=f"comma list of message kinds to draw from: {','.join(MESSAGE_KINDS)}")
+    ap.add_argument("--key-modes", default="user",
+                    help=f"comma list of key modes to draw from: {','.join(KEY_MODES)}")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--limit", type=int, default=0, help="at most N covers (0: all)")
     ap.add_argument("--verify-fraction", type=float, default=1.0)
@@ -431,6 +578,16 @@ def main(argv: list[str] | None = None) -> int:
     if unknown := set(tools) - set(TOOLS):
         ap.error(f"unknown tools {sorted(unknown)}; known: {sorted(TOOLS)}")
     args.ratios = [float(r) for r in args.ratios.split(",")]
+    args.messages = [k for k in args.messages.split(",") if k]
+    args.key_modes = [k for k in args.key_modes.split(",") if k]
+    if bad := set(args.messages) - set(MESSAGE_KINDS):
+        ap.error(f"unknown message kinds {sorted(bad)}; known: {list(MESSAGE_KINDS)}")
+    if bad := set(args.key_modes) - set(KEY_MODES):
+        ap.error(f"unknown key modes {sorted(bad)}; known: {list(KEY_MODES)}")
+    need = {"openssl": "openssl", "aes-raw": "openssl", "gpg": "gpg"}
+    for k in args.messages:
+        if k in need and not shutil.which(need[k]):
+            ap.error(f"message kind {k} needs the {need[k]} program")
     if args.crop and (args.crop % 8 or not args.images):
         ap.error("--crop needs --images and a multiple of 8")
     out = args.out.resolve()

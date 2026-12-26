@@ -9,7 +9,7 @@
 # snapshot.debian.org date, and every source archive is pinned by SHA-256 (the build fails on
 # any mismatch). Go modules are verified against jsteg's go.sum (sum.golang.org).
 #
-#   docker build -t fdt-stego-gen:1 tools/stego-gen
+#   docker build -t fdt-stego-gen:2 tools/stego-gen
 #
 # | tool        | version                       | licence                         | source pin            |
 # |-------------|-------------------------------|---------------------------------|-----------------------|

@@ -1,0 +1,15 @@
+[package]
+name = "steghide-seed"
+version = "0.1.0"
+edition = "2021"
+license = "AGPL-3.0-or-later"
+description = "Search the 2^32 Steghide seed space for an embedding header (FILia stego-extraction prototype; no dependencies)"
+publish = false
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

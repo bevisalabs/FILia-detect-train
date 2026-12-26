@@ -588,7 +588,7 @@ could serve as an extra oracle later).
 ### How it runs
 
 ```bash
-docker build -t fdt-stego-gen:1 tools/stego-gen     # a few minutes, ~440 MB, local only
+docker build -t fdt-stego-gen:2 tools/stego-gen     # a few minutes, ~440 MB, local only
 ```
 
 For every cover and tool the generator draws a ratio from `--ratios` (default 0.01, 0.02,
@@ -605,6 +605,18 @@ OutGuess and JPHide refuse greyscale JPEGs (all `prep.covers` tiles are greyscal
 `unsupported_greyscale`; they are exercised on the full-size colour photos. Output bytes are
 reproducible except Steghide's (it draws from `/dev/urandom`); the index has every file's
 SHA-256.
+
+**Message kinds and key modes** (for the extraction prototype, [STEGO-EXTRACTION.md](STEGO-EXTRACTION.md)):
+`--messages random,text,png,zip,openssl,gpg,aes-raw` draws one kind per cover and tool (plain
+UTF-8 text, a small PNG or ZIP, the text encrypted with `openssl enc` (`Salted__` header), GPG
+symmetric, or raw AES-CTR without any header; the encrypted kinds need `openssl`/`gpg` on the
+host), and `--key-modes user,nokey,noenc` draws whether the tool gets a random passphrase, none
+at all (its built-in default: Steghide's empty passphrase, OutGuess "Default key", F5 "abc123";
+JPHide refuses an empty one and jsteg has none) or, for Steghide, a passphrase with `-e none`.
+The defaults (`random`, `user`) reproduce earlier runs exactly. Every row records
+`message_kind`, `key_mode` and the message's SHA-256 (`payload_sha256`), never the message.
+The container image is `fdt-stego-gen:2` (`stego-run` gained the `embed-nokey`,
+`extract-nokey` and `embed-noenc` actions; the tools are unchanged).
 
 Two inputs, one per output directory:
 
