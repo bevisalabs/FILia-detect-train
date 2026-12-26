@@ -1,8 +1,9 @@
 """Steghide 0.5.1 header and content recovery without the passphrase (seed-space search).
 
-Clean-room implementation from the published description of Steghide's format and of its
-32-bit seed weakness (CVE-2021-27211, the idea behind stegseek). No stegseek or Steghide code
-is used; Steghide's source was read only to document the format (docs/STEGO-EXTRACTION.md §3).
+Own implementation from the published description of Steghide's format and of its 32-bit
+seed weakness (CVE-2021-27211, the idea behind stegseek); Steghide's source was read to
+document the format (docs/STEGO-EXTRACTION.md §3). stegseek itself may be used for comparison
+(licences never block, AGENTS rule 8).
 
 How Steghide embeds into a JPEG:
   * samples   = all non-zero DCT coefficients (every component, DC included), in the order

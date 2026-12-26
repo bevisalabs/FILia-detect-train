@@ -119,8 +119,9 @@ Sources: the pinned archives of `tools/stego-gen/Dockerfile` (SHA-256 verified).
   (`jsteg.Hide`) writes no header; then only the raw LSB stream and the pair statistic remain.
 - **Steghide** 0.5.1 (GPL-2.0-or-later; `Selector.cc`, `PseudoRandomSource.*`, `EmbData.cc`,
   `JpegFile.cc`, `JpegSampleValue.h`, `MCryptPP.cc`, `BitString.cc`). Read to document the
-  format; the implementation here is our own, written from this description (clean room with
-  respect to stegseek, GPL-2, whose code was not looked at and is not used):
+  format; the implementation here is our own, written from this description. stegseek
+  (GPL-2.0) exploits the same seed weakness; it was not needed for the prototype, and it may be
+  run or compared against at any time (licences never block, AGENTS rule 8):
   - samples = all non-zero DCT coefficients of all components (DC included), component → block
     row → block → coefficient in natural order; a sample's value is |c| mod 2;
   - seed = the four little-endian 32-bit words of MD5(passphrase) XORed (CVE-2021-27211: only
@@ -343,9 +344,11 @@ Reading the tables:
      Blowfish); stegbreak-style. JPHide has no other way at all.
 2. **Seed search in FILia**: opt-in per file (minutes of CPU) as the M6 report proposes, or
    also offered as a batch job? Proposal: per file, cancellable, logged.
-3. **Default-key attempts in FILia**: port the OutGuess/F5 extractors clean-room into Rust, or
-   run the GPL tools as separate programs in `filia-sandbox` (Linux only), or leave them out.
-   They found content in 53 of 66 default-key files here.
+3. **Default-key attempts in FILia**: run the tools themselves (OutGuess, F5, `steghide
+   extract -p ""`, and stegseek's seed search for Steghide) as separate programs in the
+   `filia-sandbox` VM (Linux only), or port the extractors into Rust where in-process speed is
+   worth it. Licences decide neither (AGENTS rule 8). They found content in 53 of 66
+   default-key files here.
 4. **Showing content**: proposal in §9 (only on request, never stored or uploaded, quarantine
    only on explicit save). File names that Steghide stores may identify people.
 
@@ -363,7 +366,7 @@ ports it (each step can land on its own).
 | Steghide sample bitset | from the visitor: per component a (nonzero-mask, parity-mask) pair of `u64` per block (16 B/block, ≈ 4.5 MB for 12 MP), then the parity bitset in component → row → block → natural order (1 bit per sample) | in-process | one pass + O(n) | the empty passphrase seed is checked right away (µs) |
 | Steghide seed search | port of `tools/steghide-seed` (already Rust, std only): 2^32 seeds, threads, exact permutation, then the full header/body decode | **opt-in only** (M6 report §4: "check whether this file contains Steghide data (~minutes CPU)"), on its own worker thread with a cancel flag and a progress bar; never in a bulk scan | ≈ 7 CPU-minutes per file on the 2012 Xeon test host (≈ 100 ns per seed and thread); a current desktop core is several times faster | logs that the user asked for it |
 | characterisation (§5) | `stego_extract/characterise.rs`: own magic table (or the `infer` crate after a licence check), entropy, chi-square, OpenPGP two-packet check, ZIP/RAR flags, bounded inflate (`miniz_oxide`/`flate2` with an output cap, `bzip2`/`xz` only if their licences pass), UTF-8/UTF-16 text test | in-process | linear, bounded | never decodes media, never executes; nested files go to FILia's existing parsers (EXIF/metadata, platform markers) as bytes, in memory |
-| default-key attempts (OutGuess "Default key", F5 "abc123", Steghide `-p ""` decryption) | either clean-room Rust (OutGuess: RC4 + its iterator; F5: Java SHA1PRNG + permutation + matrix decoding; Steghide: mcrypt Rijndael-128 CBC + mhash `KEYGEN_MCRYPT`) or the GPL programs as separate binaries inside `filia-sandbox` (Linux only) | sandbox or later in-process | ms–s | only *documented defaults*, never a list; output counts only with structure (§2) |
+| default-key attempts (OutGuess "Default key", F5 "abc123", Steghide `-p ""` decryption) | first the tools themselves (OutGuess, F5, steghide; stegseek as a second Steghide oracle) as separate programs inside the `filia-sandbox` VM (Linux only); a Rust port (OutGuess: RC4 + its iterator; F5: Java SHA1PRNG + permutation + matrix decoding; Steghide: mcrypt Rijndael-128 CBC + mhash `KEYGEN_MCRYPT`) only where in-process speed matters. Licences do not decide (AGENTS rule 8); hosted-service notes in FILia's `docs/HOSTED-SERVICE-LICENCES.md` | sandbox or later in-process | ms–s | only *documented defaults*, never a list; output counts only with structure (§2) |
 | JPHide | nothing without the passphrase | — | — | wordlist only (§8) |
 
 Limits (all configurable, defaults): extracted bytes ≤ 64 MiB; decompressed ≤ 16 MiB, depth ≤ 3;
@@ -404,16 +407,17 @@ verdicts, zero data claims on clean and matched covers).
 
 ## 10. Licences
 
+Licences never block using or integrating a tool (AGENTS rule 8, FILia AGENTS rule 11); they
+are recorded here and, where they matter for a hosted or paid service, in FILia's
+[docs/HOSTED-SERVICE-LICENCES.md](https://github.com/bevisalabs/FILia/blob/dev/docs/HOSTED-SERVICE-LICENCES.md).
+
 - Our code: AGPL-3.0-or-later; `tools/steghide-seed` has **no dependencies**.
-- Steghide (GPL-2.0-or-later), F5 (GPL-2.0), JPHide (GPL-3.0) and OutGuess (BSD-4-Clause) are
-  only *run*, inside the container, to make evaluation data and for the default-key attempts;
-  nothing of them is linked, copied or shipped. Their sources were read to document the
-  formats (§3). The Steghide recovery is our own implementation of the published weakness;
-  stegseek (GPL-2.0) was neither read nor run.
-- jsteg (MIT, with Go's BSD-3-Clause encoder): format implemented from its source; MIT allows
-  that in any case.
-- For FILia (§9): an in-process port of the OutGuess, F5 or JPHide *extractors* would need a
-  clean-room implementation (F5: Java's SHA1PRNG + permutation; JPHide: Blowfish + its table;
-  OutGuess: RC4 + its iterator, BSD-4 with the advertising clause, so better clean-room too).
-  Until then the sandbox can run the GPL programs as separate processes (aggregation, not
-  linking), or the default-key attempts stay out of FILia.
+- Steghide (GPL-2.0-or-later), F5 (GPL-2.0), JPHide (GPL-3.0) and OutGuess (BSD-4-Clause, with
+  the advertising clause) are *run* inside the container to make evaluation data and for the
+  default-key attempts. Their sources were read to document the formats (§3). The Steghide
+  recovery is our own implementation of the published weakness; stegseek (GPL-2.0) was not
+  needed for it and may be run as a comparison or as a second oracle.
+- jsteg (MIT, with Go's BSD-3-Clause encoder): format implemented from its source.
+- For FILia (§9): the default-key attempts can run the tools themselves in the sandbox VM, or
+  use a Rust port of their extractors; either is fine under the licence rule. What a GPL or
+  BSD-4 component means for a hosted or paid service is listed in HOSTED-SERVICE-LICENCES.md.
