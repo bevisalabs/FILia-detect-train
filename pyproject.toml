@@ -23,7 +23,7 @@ prep = [
 cpu = [
     "lightgbm==4.7.0",
     "scikit-learn==1.10.0",
-    "pyarrow==26.0.1",
+    "pyarrow==27.0.0",
 ]
 # GPU training stage (M6). Pure learning: no JPEG decoding, no stego embedding.
 train = [
