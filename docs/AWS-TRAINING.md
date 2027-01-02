@@ -78,7 +78,7 @@ smaller GPU brings that down by roughly 5×.
 | `train/m1_names.py`, `train/m3_structure.py` | CPU | CPU-only M1/M3 baselines with leave-one-family-out |
 | `export/onnx_export.py` | GPU/CPU | ONNX (IDCT inside the graph), onnxruntime check, model card |
 | `eval/cpu_bench.py` | CPU | CPU speed + detection quality of exported models and int8 variants ([test plan](CPU-INFERENCE-TEST-PLAN.md)) |
-| `features/filia_features.py` | – | contract for `filia features --jsonl` (**placeholder**: not in FILia yet) |
+| `features/filia_features.py` | – | wrapper over FILia's `filia dev features`; writes the features JSONL (run locally, not on the box) |
 | `aws/setup_account.sh` | once | bucket, IAM role scoped to the bucket prefix, quota check |
 | `aws/launch_prep.sh`, `aws/launch_train.sh` | laptop | launch + watch + relaunch on Spot interruption |
 | `aws/results.sh`, `aws/cleanup.sh` | laptop | fetch results; find leftovers, delete old checkpoints |
@@ -298,8 +298,8 @@ v1 for the same number of epochs; fewer epochs should be needed.
 
    For each model the box looks for `s3://$FDT_BUCKET/$FDT_PREFIX/features/<model>.jsonl`. If
    it is there, the model trains on it and its results go to `runs/<id>/<model>/`. If not, the
-   model is skipped with a log line (until `filia features --jsonl` exists, upload JSONL in the
-   format of `features/filia_features.py`). Use `FDT_EXTRA_MODELS_DEMO=1` to train on the built-in
+   model is skipped with a log line (the box does not run FILia: write the JSONL locally with
+   `features/filia_features.py`, which runs `filia dev features`, and upload it). Use `FDT_EXTRA_MODELS_DEMO=1` to train on the built-in
    demo data instead, as a wiring test. They add minutes, i.e. a few cents, to a run.
 
 ### 5. Collect results
@@ -1136,8 +1136,8 @@ For comparison, p4d and p5 are overkill:
   and the box powers off. If it fails, pin an older torch or use the DLAMI's `/opt/pytorch` venv.
 - **Pretrained weights** come from the Hugging Face Hub via timm at run time (outbound HTTPS
   needed). If that fails, pre-stage them into S3.
-- **`filia features --jsonl` does not exist yet.** M1/M3 run on demo data or on JSONL you supply
-  (contract in `features/filia_features.py`).
+- **The box does not run FILia.** M1/M3 run on demo data or on JSONL you supply (written locally
+  by `features/filia_features.py` with `filia dev features`).
 - **Cover diversity.** Open Images is rescaled Flickr JPEG. Add own phone photos (licence `OWN`,
   `file://` URLs in a manifest) so the model does not learn "Flickr vs. not". Add more stego
   tools (steghide, F5, OutGuess) later as extra classes.

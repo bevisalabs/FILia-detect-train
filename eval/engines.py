@@ -4,7 +4,8 @@
     clamscan --no-summary -r --scan-archive=yes <corpus> > clamscan.txt
     uv run python -I -m eval.engines clamav --corpus <corpus> clamscan.txt > clamav.jsonl
 
-    # FILia's sandbox (stage 5): a `filia scan` JSON result after `filia sandbox run`;
+    # FILia's sandbox (stage 5): a `filia scan` JSON result with `[sandbox] enabled = true` (or after
+    # `filia scan --update RESULT`, the old `filia sandbox run`);
     # only the sandbox's findings (FM-100…119) are taken, every file of the scan counts as opened
     # when --select all was used (--all-opened)
     uv run python -I -m eval.engines filia-sandbox --corpus <corpus> --all-opened result.json > sandbox.jsonl

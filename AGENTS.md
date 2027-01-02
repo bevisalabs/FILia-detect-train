@@ -19,7 +19,7 @@ Do not start a separate architecture, test plan or to-do list in this repository
 
 1. **FILia stays offline.** Nothing you build may make FILia download a model, rule or weight at
    scan time. Our own models are pinned by SHA-256; third-party ones go through the user-run
-   `filia models bundle/install`.
+   `filia bundle prepare/install`.
 2. **Never redistribute third-party models or datasets.** Do not upload, re-host or commit
    pretrained weights, other projects' detectors, YARA sets or data. An entry goes into FILia's
    `crates/filia-models/models.toml` with its source, SHA-256 and licence recorded (rule 8: the
@@ -27,7 +27,7 @@ Do not start a separate architecture, test plan or to-do list in this repository
 3. **Models are optional and must earn their place.** Report every model against the rules-alone
    baseline at the release gate's false-alarm rate (1e-4). A model that does not beat the rules
    on real data does not ship. Never present demo or synthetic numbers as results.
-4. **Features come from FILia** (`filia features`). Do not reimplement a feature in Python.
+4. **Features come from FILia** (`filia dev features`). Do not reimplement a feature in Python.
 5. **Malware samples** stay in password-protected archives outside git, are opened only by
    FILia's parsers or in FILia's sandbox (Linux only), and are never executed.
 6. Scope: media plus PDF and their containers. Office is out; audio is deferred; steganography

@@ -1,4 +1,4 @@
-"""The wrapper over `filia features --jsonl`. The end-to-end test needs a FILia build with
+"""The wrapper over `filia dev features`. The end-to-end test needs a FILia build with
 schema 2 (set FILIA=/path/to/filia); it is skipped without one."""
 
 from __future__ import annotations

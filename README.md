@@ -12,7 +12,7 @@ analysis of suspicious file names and media content.
 - `data/` – data manifests (url, sha256, licence); the data itself is never in git
 - `prep/` – CPU stage: download + verify, cover tiles, stego embedding, training shards
 - `train/` – training: `m6_jpeg_stego.py` (GPU), `m1_names.py` / `m3_structure.py` (CPU only)
-- `export/` – ONNX export and checks; `features/` – wrapper over FILia's `filia features` (run with `--no-config`)
+- `export/` – ONNX export and checks; `features/` – wrapper over FILia's `filia dev features` (run with `--no-config`)
   (every feature is computed by FILia's own Rust code), joined with a corpus index
 - `eval/` – `matrix.py`: detection matrix per FILia component on the shared corpus (unique detections, false alarms per 100k, recall per family; see `docs/EVALUATION.md`); `engines.py`: ClamAV and sandbox results as extra engines; `cpu_bench.py`: CPU speed + quality of exported models, int8 variants, verdicts
 - `corpus/` – `sources.toml` (every corpus source: URL, pinned revision/SHA-256, licence, bad/clean, enabled or not) and `fetch.py`, which downloads them and writes the corpus index; `gen/` – seeded, harmless generators for the synthetic bad families
@@ -23,7 +23,7 @@ analysis of suspicious file names and media content.
 
 M3 (structure trees) answers one question: does a tree model find files the rules miss, on attack
 families it has never seen? It reads a corpus index (`{"path", "sha256", "label", "family",
-"group", "source", "license"}` per line), extracts features with `filia features`, and reports
+"group", "source", "license"}` per line), extracts features with `filia dev features`, and reports
 leave-one-family-out recall at FPR 1e-4 and 1e-3 (clean files split by group) next to the
 rules-only baseline on the same files (any FILia finding at medium or above), the uplift and the
 files only the model finds. 1e-4 needs at least 10,000 clean files; with fewer it is not reported.

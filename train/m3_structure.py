@@ -5,7 +5,7 @@ families it has never seen, at a false-alarm rate a user accepts?
 
 Input (one of):
   --index  corpus index JSONL ({"path", "sha256", "label", "family", "group", "source",
-           "license"} per file); features are extracted with ``filia features --no-config
+           "license"} per file); features are extracted with ``filia dev features --no-config
            --set inspect.open_archives=true`` through features/filia_features.py (``--features-out`` keeps them for the next run);
   --features  a features JSONL written by features/filia_features.py;
   --demo   synthetic rows in the same layout (a wiring test, no FILia or data needed).
@@ -20,7 +20,7 @@ Evaluation (all splits grouped, nothing random):
   * known families: K folds by "group" over all files (bad and clean), for comparison.
   * rules-only baseline on the same files: a file counts as found by the rules when FILia
     reports any finding at medium or above on it or on any file inside it (from the same
-    ``filia features`` run: its "severity").
+    ``filia dev features`` run: its "severity").
   * uplift = model recall − rules recall at the target FPR; "only model" = bad files the model
     flags that the rules do not; "rules or model" = recall when both run, with the model's
     threshold chosen so that the false alarms of both together stay within the target.
@@ -365,7 +365,7 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--demo", action="store_true", help="synthetic rows (wiring test)")
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--filia", help="filia binary for --index (default: $FILIA or PATH)")
-    ap.add_argument("--jobs", type=int, default=4, help="parallel `filia features` runs")
+    ap.add_argument("--jobs", type=int, default=4, help="parallel `filia dev features` runs")
     ap.add_argument("--no-verify", action="store_true", help="skip the SHA-256 check (--index)")
     ap.add_argument("--features-out", type=Path, help="keep the extracted features (--index)")
     ap.add_argument("--folds", type=int, default=5, help="group folds of the clean files")

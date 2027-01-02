@@ -139,7 +139,7 @@ are kept, partial HTTP downloads resume. `--max-per-source N` gives a quick smal
 Build FILia into its own target folder, then:
 
 ```bash
-# FILia with the config-file CLI (`filia features --no-config --set …`), release build
+# FILia with the command set of FILia PR #51 (`filia dev features --no-config --set …`), release build
 (cd ../FILia && cargo build --release -p filia-cli); F=$PWD/../FILia/target/release/filia
 uv run python -I -m eval.matrix --filia $F \
     --index /home/user/corpus-data/corpus/index.jsonl \
@@ -156,14 +156,15 @@ uv run python -I -m eval.matrix … --models /home/user/corpus-data/yara/bundle-
 uv run python -I -m eval.matrix … --set 'inspect.scope="all"' --out …/run3-scope-all
 ```
 
-It runs `filia features --no-config --set inspect.open_archives=true --set inspect.time_limit=120`
-in `--jobs` processes (default: number of CPUs) on batches of files (large files first).
+It runs `filia dev features --no-config --set inspect.open_archives=true --set inspect.time_limit=120`
+(`filia features` before FILia PR #51; that alias goes in FILia 0.3.0) in `--jobs` processes
+(default: number of CPUs) on batches of files (large files first).
 `--no-config` is always passed, so a `filia.toml` in the working folder cannot change the
 results; the harness options map to FILia's configuration keys (`--rules` → `inspect.rules`,
 `--models`/`--models-manifest` → `inspect.models`/`inspect.models_manifest`,
 `--no-open-archives` → `inspect.open_archives=false`, `--time-limit` → `inspect.time_limit`), and
 `--set KEY=VALUE` passes any other key. Rule severities come from
-`filia rules list --no-config --set …` (same settings); the `severity` of every `features` line
+`filia rules list --no-config --set …` (same settings); the `severity` of every `dev features` line
 is kept per file and checked against them (`severity_mismatches` in `matrix.json`, expected 0).
 A failed batch is retried file by file so one crash costs one file, and results are appended to
 `<out>/filia-results.jsonl`, so an interrupted run continues (changed files are inspected again).
@@ -192,7 +193,8 @@ report its time per file next to its detections, since speed is why it is off by
 
 `eval/engines.py` converts ClamAV's `clamscan` output (`<path>: <sig> FOUND` → a finding,
 `<path>: OK` → inspected) and the sandbox findings (FM-100…119) of a `filia scan` JSON result
-after `filia sandbox run` (commands in §8). The engine becomes a column
+with the sandbox on (`[sandbox] enabled = true`, or `filia scan --update RESULT`, formerly
+`filia sandbox run`; commands in §8). The engine becomes a column
 like FILia's components, with its own unique detections and false alarms.
 
 ## 4. Reading the numbers
@@ -243,9 +245,9 @@ Two runs, same corpus index, same numbers:
 
 Not inspected: 0 files (no crash, no timeout); FM-024: 0; FM-066: 1 bad, 2 clean.
 
-**What a default scan reports (content scope "media").** `filia features` checks the content of
+**What a default scan reports (content scope "media").** `filia features` (now `filia dev features`) checks the content of
 every file, so the matrix measures FILia as with `inspect.scope = "all"`. For comparison,
-`filia inspect --no-config --set inspect.open_archives=true --json` over the same folder (default
+`filia inspect --no-config --set inspect.open_archives=true --json` (now `filia scan … --json-lines`) over the same folder (default
 scope "media": photos, videos, PDFs and archives recognised by extension *or* content, other
 files by name only) detects **231 of 384 bad files and 185 of 5,532 clean files** (features:
 232 and 189). The difference is 4 GovDocs1 PostScript files (FM-040, clean) and one RIFF crash
@@ -323,7 +325,7 @@ downgrade that case, and measure on ≥ 30,000 camera originals (VISION + more m
 show ≤ 10 per 100k.
 
 **YARA.** ReversingLabs' MIT rule set (310 files, compiled by FILia's yara-x via
-`filia models bundle --manifest`): **0 detections, 0 false alarms**, and 2.3× the scan time.
+`filia models bundle --manifest`, now `filia bundle prepare --manifest`): **0 detections, 0 false alarms**, and 2.3× the scan time.
 Malware-family signatures do not match crafted media attacks; this corpus has no real
 malware. Not decidable here: it needs the real-malware sources (off by default) and other rule
 sets (signature-base is DRL-1.1, YARA-Rules GPL-2.0: both may be tested; listed in FILia's
@@ -384,9 +386,9 @@ counts with 0 and records them as `filled_signal_columns`.
 FILia was not changed by this work; these are what a harness has to work around. Status as of
 FILia 96d1c96 (config-file CLI):
 
-1. **Severity per line — fixed.** Every `filia features` line has `severity` (highest severity
+1. **Severity per line — fixed.** Every `filia dev features` line has `severity` (highest severity
    of the rules that fired on it); the matrix checks it against `filia rules list` (0
-   mismatches). `filia inspect --json` now exists (one line per file with findings: rule,
+   mismatches). `filia inspect --json` (now `filia scan --json-lines`) exists (one line per file with findings: rule,
    severity, title, detail, offset). **Still open:** `features` has no detail or offset per
    finding, and `filia rules list` is text only (no JSON), so per-rule severities are parsed
    from text.
@@ -397,7 +399,7 @@ FILia 96d1c96 (config-file CLI):
    `inspect --json` the matching rule set is only in the free-text `detail`.
 4. **Content scope — fixed in `inspect`/`scan`, open in `features`.** `inspect.scope = "media"`
    (default) now recognises photos, videos, PDFs and archives by content as well as by
-   extension. `filia features` ignores `inspect.scope` and checks the content of every file, so
+   extension. `filia dev features` ignores `inspect.scope` and checks the content of every file, so
    the matrix measures FILia as with `scope = "all"`; §5 compares it with a default `inspect`
    run (231 vs 232 bad, 185 vs 189 clean detected).
 5. **Per-file coverage — fixed in `inspect`, open in `features`.** `inspect --json` has a
@@ -479,7 +481,8 @@ uv run python -I -m eval.matrix --filia $F --index $C/index.jsonl --detect ../FI
 uv run python -I -m eval.matrix --filia $F --index $C/index.jsonl --detect ../FILia/detect \
     --sources <the default-enabled ids, §3> --out $R/k2-default
 # what a default scan reports (content scope "media"; the matrix measures scope "all", §6.4)
-$F inspect --no-config --set inspect.open_archives=true --set inspect.time_limit=120 --json $C > $R/k2-inspect.jsonl
+# (`scan --json-lines` is the former `inspect --json`; no result file unless -o; paths may be absolute)
+$F scan --no-config --set inspect.open_archives=true --set inspect.time_limit=120 --json-lines $C > $R/k2-inspect.jsonl
 ```
 
 Decides: D1–D3 of TESTING.md. Per component: unique detections (none → removal candidate) and
@@ -515,8 +518,8 @@ alarm rate — an input for recommending it next to FILia, not for bundling it.
 **K5. Sandbox (needs KVM: Kata Containers, a VM per run).** On the bad set and a clean sample:
 
 ```bash
-$F sandbox check                     # expect: engine found, runtime kata (VM per run)
-$F sandbox build                     # once, online; every run after is offline
+$F bundle check --no-config --set sandbox.enabled=true     # expect: engine found, runtime kata (VM per run)
+$F bundle prepare --no-config --set sandbox.enabled=true   # once, online (builds the image); every run after is offline
 $F scan --no-config --set inspect.enabled=true --set inspect.open_archives=true \
     --set sandbox.enabled=true --set 'sandbox.select="all"' -o $R/k5-scan.json $C/<bad + 5k clean sample>
 uv run python -I -m eval.engines filia-sandbox --corpus $C --all-opened $R/k5-scan.json > $R/sandbox.jsonl
