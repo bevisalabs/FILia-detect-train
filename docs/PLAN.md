@@ -50,7 +50,7 @@ Most of this plan is about closing that gap.
 |---|---|---|---|---|---|
 | M1 names | file name and path | character n-gram logistic regression + hand-made features (entropy, script mix, metacharacter counts, parser facts from brush-parser) → small gradient-boosted trees | < 1 MB | every file | 1 |
 | M2 folder anomaly | a name vs its siblings | per-folder statistics (no training data needed) | none | every folder | 1 |
-| M3 structure | `filia features` (schema 2): every signal of the checks as a count, sizes and trailing data, metadata/trailing/content regions (size, entropy, printable share), entropy profile through the whole file, format markers in the raw bytes (PDF objects/streams/actions, image/archive/executable/script signatures, first offset, distance from the end), name facts, and the files inside summed up (`inner.*`) | LightGBM trees, run in safe Rust (~150 lines) | 100–150 KB | every media file, PDF and archive | 2 |
+| M3 structure | `filia dev features` (schema 2): every signal of the checks as a count, sizes and trailing data, metadata/trailing/content regions (size, entropy, printable share), entropy profile through the whole file, format markers in the raw bytes (PDF objects/streams/actions, image/archive/executable/script signatures, first offset, distance from the end), name facts, and the files inside summed up (`inner.*`) | LightGBM trees, run in safe Rust (~150 lines) | 100–150 KB | every media file, PDF and archive | 2 |
 | M4 metadata text | EXIF/XMP/IPTC/ID3/MP4 text fields | same n-gram model family as M1, trained on metadata | < 1 MB | media files with text metadata | 2 |
 | M5 LSB stego | decoded PNG/BMP/TIFF pixels (audio later) | chi-square, RS and sample-pair statistics + trees | < 200 KB | opt-in (`--deep`) or flagged files | 3 |
 | M6 JPEG stego | DCT coefficients | EfficientNet-B0 or smaller CNN, ONNX → tract | 4–16 MB, separate file | opt-in only, files the user picks | 4 |
@@ -121,7 +121,7 @@ concept:
 recall at FPR 1e-4, minus the rules-only baseline**, on a CPU.
 
 - Input: a corpus index (`{"path", "sha256", "label", "family", "group", "source", "license"}`
-  per file, `path` relative to the index); features come from `filia features --no-config` through
+  per file, `path` relative to the index); features come from `filia dev features --no-config` through
   `features/filia_features.py`, with FILia's version and a hash of the column names per row.
   One row per file: FILia's line of the file itself, which sums up the files inside it.
 - Splits are grouped, never random: each bad family is left out in turn; clean files are split
@@ -166,7 +166,7 @@ run (100k clean, 1e-4) is K6 in docs/EVALUATION.md §8; details in §5 there.
 ## Pipeline
 
 ```
-gen/ + data manifests ──► filia features --no-config (the SAME Rust code FILia ships)
+gen/ + data manifests ──► filia dev features --no-config (the SAME Rust code FILia ships)
                                    │
                                    ▼
                      features.parquet (versioned, hashed)
@@ -180,7 +180,7 @@ gen/ + data manifests ──► filia features --no-config (the SAME Rust code F
 ```
 
 - **No train/serve skew:** features are computed by FILia's own Rust extractor, exposed as a hidden
-  `filia features` subcommand (run with `--no-config` and `--set` keys, so a stray `filia.toml`
+  `filia dev features` subcommand (run with `--no-config` and `--set` keys, so a stray `filia.toml`
   cannot change the features). Python never reimplements a feature.
 - **Data is not stored in git.** The repo holds manifests (URL, SHA-256, licence, label) and
   download scripts. Raw data lives on a local disk or bucket.
@@ -234,17 +234,19 @@ never needs internet access.
 
 ```
 online machine                                   offline scanning machine
-filia models bundle [--only llm,magika] --out filia-models.tar
-  1. reads the model manifest pinned in FILia     filia models install filia-models.tar
-  2. shows each licence + URL, asks to accept       verifies every SHA-256 against the
-     (or --accept-licences <ids> for scripts)       manifest compiled into FILia, unpacks
-  3. downloads from the ORIGINAL source only        into the local model directory
+filia bundle prepare [--only llm,magika] --out DIR     (writes DIR/filia-bundle-V.tar)
+  1. reads the model manifest pinned in FILia     filia bundle install DIR/filia-bundle-V.tar
+     (+ manifests of your own: --manifest FILE)     verifies every SHA-256 against the
+  2. shows each licence + URL, asks to accept       manifest compiled into FILia (own entries:
+     (or --accept-licences <ids> for scripts)       the bundled manifest-extra.toml; confirm
+  3. downloads from the ORIGINAL source only        their licences or --accept-extra), unpacks
+                                                    into the local model directory
   4. verifies SHA-256, writes the tar with
      the manifest, licence texts, acceptance log   filia scan ... (uses models if present,
                                                    full rule coverage if not)
 ```
 
-- Same machine works too: `filia models bundle --install`.
+- Same machine works too: `filia bundle prepare`, then `filia bundle install` there.
 - **The scanner never downloads anything**; a missing or hash-mismatched model just means that
   optional add-on is off (one Info line in the report), never an error.
 - **Model manifest** (`models.toml`, in FILia, pinned into each release; entries reviewed here):
@@ -271,12 +273,15 @@ filia models bundle [--only llm,magika] --out filia-models.tar
   [HOSTED-SERVICE-LICENCES.md](https://github.com/bevisalabs/FILia/blob/dev/docs/HOSTED-SERVICE-LICENCES.md) (ImageNet terms are non-commercial research; whether derived
   weights inherit them is unsettled). For a hosted or paid service, train from scratch
   (`--no-pretrained`) or get a legal opinion.
-- FILia has `filia models list | bundle | install` (FILia PR 8). The manifest lives in FILia at
+- FILia has `filia bundle list | prepare | install | fill` (FILia PR 8 as `filia models …`; renamed in
+  FILia PR #51, the old names go in 0.3.0). The manifest lives in FILia at
   `crates/filia-models/models.toml` and is compiled into the binary. **This repo records the
   licence** of every entry together with its source and SHA-256; the licence is a record, never a
   gate (non-commercial and unlicensed entries get `licence_class` and a row in FILia's
   [HOSTED-SERVICE-LICENCES.md](https://github.com/bevisalabs/FILia/blob/dev/docs/HOSTED-SERVICE-LICENCES.md)). Test a candidate list first with
-  `filia models bundle --manifest FILE`.
+  `filia bundle prepare --skip-sandbox --manifest FILE` (manifests of your own add to the built-in
+  list; `--manifest` is repeatable, `[bundle] manifests = [...]` in a setup; `bundle install` needs
+  no `--manifest`).
 - Roles FILia uses: `yara-rules` (.yar or a ZIP of them, run by yara-x), `type-detection`
   (Magika, next), and for our models e.g. `tree-model`.
 
@@ -308,7 +313,7 @@ Status: idea, not committed. Research: `research/filename-tricks/5-local-model.m
 
 Donated real-world data is limited to **feature vectors and file names that the donor approves**;
 no file content leaves a donor's machine. FILia never sends data anywhere; donation is a manual
-export (`filia features --export`) the user reviews.
+export (`filia dev features --export`, planned) the user reviews.
 
 ## Repository layout (planned)
 
@@ -319,7 +324,7 @@ data/         manifests only (*.toml: url, sha256, licence, label, family)
 prep/         CPU stage: fetch + verify, cover tiles, stego (conseal), training shards
 aws/          launch scripts for the CPU prep and GPU training instances
 gen/          generators for positive samples (names, media, stego)
-features/     wrapper over `filia features --no-config`, joined with a corpus index (JSONL)
+features/     wrapper over `filia dev features --no-config`, joined with a corpus index (JSONL)
 train/        training scripts per model (m1_names.py, m3_structure.py, …)
 eval/         detection matrix on the shared corpus (docs/EVALUATION.md), leave-one-family-out, time-split, false-alarm runs, reports
 corpus/       evaluation corpus sources (sources.toml) and fetcher; writes <corpus>/index.jsonl

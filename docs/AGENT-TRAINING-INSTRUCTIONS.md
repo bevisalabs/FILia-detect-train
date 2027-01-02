@@ -255,7 +255,8 @@ Needs a `v1-512` dataset (phase 4 with `FDT_TILE=512`) and ≈ 16 h on g5.xlarge
 
 If `s3://$FDT_BUCKET/filia-detect/features/m1_names.jsonl` or `m3_structure.jsonl` exist, add
 `FDT_EXTRA_MODELS="m1_names m3_structure"` to the baseline run. If they don't exist, skip this:
-FILia's `filia features --jsonl` does not exist yet, so there is nothing real to train on.
+the box does not run FILia, so there is nothing real to train on until someone writes them
+locally with `features/filia_features.py` (FILia's `filia dev features`) and uploads them.
 
 ## 7. Monitor (every 30 min while anything runs)
 

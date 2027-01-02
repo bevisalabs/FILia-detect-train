@@ -1,6 +1,6 @@
 """Detection matrix: what each FILia component (and any extra engine) adds on the shared corpus.
 
-Runs ``filia features --no-config --set …`` over every file of ``corpus/index.jsonl`` (several processes
+Runs ``filia dev features --no-config --set …`` over every file of ``corpus/index.jsonl`` (several processes
 at once), maps every rule that fires on a file or on anything inside it to a component
 (eval/components.py), and writes:
 
@@ -13,7 +13,7 @@ at once), maps every rule that fires on a file or on anything inside it to a com
 
 A detection is a finding of at least ``--min-severity`` (default medium) on the file or on
 any file inside it. The severity of each rule comes from ``filia rules list`` (the loaded rule
-sets); the ``severity`` field of every ``filia features`` line (highest severity of the rules
+sets); the ``severity`` field of every ``filia dev features`` line (highest severity of the rules
 that fired on it) is kept per file and checked against it.
 
 FILia always runs with ``--no-config`` (a stray ``./filia.toml`` must not change results); the
@@ -104,11 +104,11 @@ def rule_severities(filia: str, config: list[str]) -> dict[str, tuple[str, str]]
 
 
 def _run_batch(filia: str, files: list[str], extra: list[str], timeout: int) -> tuple[list[dict], dict[str, str]]:
-    """Runs one ``filia features`` process; returns its lines and per-file problems."""
+    """Runs one ``filia dev features`` process; returns its lines and per-file problems."""
     with tempfile.NamedTemporaryFile(suffix=".jsonl", delete=False) as tf:
         out = tf.name
     try:
-        cmd = [filia, "features", *extra, "-o", out, "--", *files]
+        cmd = [filia, "dev", "features", *extra, "-o", out, "--", *files]
         p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
                            errors="replace")
         lines = []
@@ -215,13 +215,13 @@ def yara_active(filia: str, extra: list[str], files: list[str]) -> bool:
     probe = next((f for f in files if os.path.isfile(f)), None)
     if probe is None:
         return False
-    p = subprocess.run([filia, "features", *extra, "-o", os.devnull, "--", probe],
+    p = subprocess.run([filia, "dev", "features", *extra, "-o", os.devnull, "--", probe],
                        capture_output=True, text=True, errors="replace")
     return "YARA: rule sets" in p.stderr
 
 
 def severity_mismatches(results: dict[str, dict], sev: dict[str, tuple[str, str]]) -> int:
-    """Files whose highest line ``severity`` (from ``filia features``) differs from the highest
+    """Files whose highest line ``severity`` (from ``filia dev features``) differs from the highest
     severity of their rules as ``filia rules list`` gives it (should be 0)."""
     n = 0
     for r in results.values():
@@ -490,7 +490,7 @@ def to_markdown(m: dict, title: str, run_info: dict) -> str:
     L.append(f"Not inspected by FILia (no result, crash or timeout): **{f['not_inspected']}**; "
              f"content type not identified: {f['type_not_identified']}.")
     if f.get("severity_mismatches"):
-        L.append(f"- files whose `filia features` line severity differs from `filia rules list`: "
+        L.append(f"- files whose `filia dev features` line severity differs from `filia rules list`: "
                  f"{f['severity_mismatches']}")
     for rid, v in f["coverage_findings"].items():
         L.append(f"- {rid} ({v['why']}): {v['bad']} bad, {v['clean']} clean files")

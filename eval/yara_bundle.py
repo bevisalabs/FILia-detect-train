@@ -3,8 +3,10 @@
 The rule set is fetched from its original repository at a pinned commit, its ``.yara``
 files are packed into a ZIP with fixed timestamps (so the SHA-256 is reproducible), a model
 manifest (FILia's ``models.toml`` format, role ``yara-rules``) is written for it, and
-``filia models bundle --manifest`` turns both into a bundle that
-``eval.matrix --models BUNDLE --models-manifest MANIFEST`` uses without installing anything.
+``filia bundle prepare --manifest`` turns both into an installation bundle; its model part
+(``filia-models.tar``) is taken out as ``bundle-RULESET.tar``, which
+``eval.matrix --models BUNDLE --models-manifest MANIFEST`` uses without installing anything
+(``inspect.models`` takes the model part, not the whole installation bundle).
 
     uv run python -I -m eval.yara_bundle --filia /home/user/target-int/release/filia \\
         --work /home/user/corpus-data/yara
@@ -18,6 +20,8 @@ import argparse
 import hashlib
 import subprocess
 import sys
+import tarfile
+import tempfile
 import zipfile
 from pathlib import Path
 
@@ -32,6 +36,23 @@ RULESETS = {
         "licence_url": "https://github.com/reversinglabs/reversinglabs-yara-rules/blob/e0a0be54aa1e11ccfd6854e4f19e9476f328fd84/LICENSE",
     },
 }
+
+
+def extract_models_part(installation_bundle: Path, out: Path) -> None:
+    """Writes the model part (``filia-bundle/filia-models.tar``) of a ``filia bundle prepare``
+    bundle to ``out``; that part is what ``inspect.models`` uses without installing."""
+    with tarfile.open(installation_bundle) as t:
+        member = next((m for m in t.getmembers()
+                       if m.isfile() and m.name.rsplit("/", 1)[-1] == "filia-models.tar"), None)
+        if member is None:
+            raise SystemExit(f"{installation_bundle}: no filia-models.tar inside")
+        src = t.extractfile(member)
+        assert src is not None
+        tmp = out.with_suffix(".tar.part")
+        with open(tmp, "wb") as dst:
+            while chunk := src.read(1 << 20):
+                dst.write(chunk)
+        tmp.replace(out)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -72,8 +93,11 @@ def main(argv: list[str] | None = None) -> int:
         f'notes = "{len(files)} rule files at {rs["rev"]}, zipped by eval/yara_bundle.py"\n',
         encoding="utf-8")
     bundle = work / f"bundle-{a.ruleset}.tar"
-    subprocess.run([a.filia, "models", "bundle", "--manifest", str(manifest), "--from-file", f"{entry_id}={zpath}",
-                    "--accept-licences", entry_id, "--out", str(bundle)], check=True)
+    with tempfile.TemporaryDirectory(dir=work) as tmp:
+        subprocess.run([a.filia, "bundle", "prepare", "--no-config", "--skip-sandbox", "--manifest", str(manifest),
+                        "--only", entry_id, "--from-file", f"{entry_id}={zpath}",
+                        "--accept-licences", entry_id, "--out", tmp], check=True)
+        extract_models_part(next(Path(tmp).glob("filia-bundle-*.tar")), bundle)
     print(f"bundle: {bundle}\nmanifest: {manifest}\nrule files: {len(files)}, sha256 {sha}", file=sys.stderr)
     return 0
 

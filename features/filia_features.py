@@ -1,4 +1,4 @@
-"""Wrapper over FILia's feature extractor, ``filia features``.
+"""Wrapper over FILia's feature extractor, ``filia dev features``.
 
 docs/PLAN.md requires that every feature is computed by FILia's own Rust code, so training and
 FILia never disagree (no train/serve skew). This module only runs that command and joins its
@@ -15,7 +15,7 @@ file inside it (archive members, PDF attachments, appended data), the members fi
 The line of the file itself already sums up everything inside it (``inner.*`` columns, computed
 by FILia), so a model scores one line per file. The member lines are only used here for the
 rules-only baseline: a file counts as found by the rules when any of its lines has a rule at
-medium or above, which is what ``filia inspect`` reports for it.
+medium or above, which is what ``filia scan`` reports for it.
 
 Corpus index (input, one JSON line per file; ``path`` relative to the index's folder):
 
@@ -104,10 +104,10 @@ def find_filia(filia: str | None = None) -> str:
     if not exe:
         raise FiliaFeaturesUnavailable(
             f"{cand!r} not found (build FILia and pass --filia PATH or set FILIA)")
-    probe = subprocess.run([exe, "features", "--help"], capture_output=True, text=True, check=False)
+    probe = subprocess.run([exe, "dev", "features", "--help"], capture_output=True, text=True, check=False)
     if probe.returncode != 0 or "--no-config" not in probe.stdout or "--set" not in probe.stdout:
         raise FiliaFeaturesUnavailable(
-            f"{exe} has no `features --no-config --set` (FILia too old; needs the config-file CLI)")
+            f"{exe} has no `dev features --no-config --set` (FILia too old; needs the CLI of FILia PR #51)")
     return exe
 
 
@@ -119,16 +119,16 @@ def filia_version(exe: str) -> str:
 def run_lines(paths: list[Path], exe: str, open_archives: bool = True,
               rules: list[Path] | None = None, extra: list[str] | None = None,
               ) -> tuple[list[dict], str]:
-    """Runs ``filia features`` on ``paths``; returns its lines and its stderr.
+    """Runs ``filia dev features`` on ``paths``; returns its lines and its stderr.
     ``extra``: more ``KEY=VALUE`` settings (``--set``).
     A file FILia could not read has no line (FILia exits non-zero then; not an error here)."""
-    cmd = [exe, "features", *config_args(open_archives=open_archives, rules=rules, sets=extra or []),
+    cmd = [exe, "dev", "features", *config_args(open_archives=open_archives, rules=rules, sets=extra or []),
            "--", *map(str, paths)]
     p = subprocess.run(cmd, capture_output=True, check=False)
     lines = [json.loads(x) for x in p.stdout.decode("utf-8").splitlines() if x.strip()]
     err = p.stderr.decode("utf-8", "replace")
     if p.returncode != 0 and not lines and paths:
-        raise RuntimeError(f"filia features failed ({p.returncode}): {err.strip()[-2000:]}")
+        raise RuntimeError(f"filia dev features failed ({p.returncode}): {err.strip()[-2000:]}")
     return lines, err
 
 
@@ -180,7 +180,7 @@ def extract(paths: list[Path], filia: str | None = None, batch: int = 200, jobs:
                 g = grouped.get(str(p))
                 if g is None or g["top"] is None:
                     msg = [x for x in err.splitlines() if str(p) in x]
-                    print(f"filia features: no line for {p}: {msg[:1]}", file=sys.stderr)
+                    print(f"filia dev features: no line for {p}: {msg[:1]}", file=sys.stderr)
                     yield p, None
                 else:
                     yield p, file_record(g["top"], g["members"], version)

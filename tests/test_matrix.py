@@ -1,5 +1,5 @@
 """The matrix: component mapping, unique detections, false-alarm rates, extra engines, and the
-FILia runner (against a stand-in script that speaks `filia features --no-config --set …`)."""
+FILia runner (against a stand-in script that speaks `filia dev features --no-config --set …`)."""
 
 from __future__ import annotations
 
@@ -118,6 +118,8 @@ if args[:2] == ["rules", "list"]:
     print("HIGH   FM-001  Disguised")
     print("MEDIUM FM-090  Tables")
     sys.exit(0)
+if args[:2] != ["dev", "features"]:
+    sys.exit("expected `dev features` (the old `features` goes in FILia 0.3.0), got " + " ".join(args[:2]))
 out = args[args.index("-o") + 1]
 files = args[args.index("--") + 1:]
 with open(out, "w") as f:
